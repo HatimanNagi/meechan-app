@@ -52,18 +52,42 @@ let trial = null, slot = '', pose = '', backT, busy = false;
 const realSlot = (h = new Date().getHours()) => (SLOTS.findLast(s => h >= s[2]) || SLOTS[4])[0];
 const nowSlot = () => trial?.slot || realSlot();
 const todayAnn = () => { if (trial) return trial.ann || null; const n = new Date(); return state.anns.find(a => a.m === n.getMonth() + 1 && a.d === n.getDate())?.id || null; };
-// 絵は読み込みが終わってから canvas に描く。それまでは前の絵を残すので、メェちゃんが消えない
-const TINT = { morning: 'brightness(.98) sepia(.08)', evening: 'brightness(.93) sepia(.22) saturate(1.2)', night: 'brightness(.72) sepia(.28) saturate(1.1)' };
-const PARTS = ['ear_l', 'ear_r', 'arm_l', 'arm_r'], pics = {};
-const load = n => pics[n] ||= new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[n]; ng(new Error(n)); }; i.src = `img/${n}.webp`; });
-const paint = (id, img) => { const c = $(id).getContext('2d'); c.clearRect(0, 0, 720, 1280); c.filter = TINT[slot] || 'none'; c.drawImage(img, 0, 0, 720, 1280); };
-let shown = '';                  // 今、画面に描かれている絵と時間帯
-const setPose = async p => { pose = p; const want = p + slot; if (want === shown) return;
-  try { const all = await Promise.all([p, ...PARTS].map(load)); if (want !== pose + slot || want === shown) return;
-    if (!shown.endsWith(slot) || !shown) PARTS.forEach((q, i) => paint(q, all[i + 1]));
-    paint('body', all[0]); shown = want; $('mee').dataset.pose = p;
-    for (const q of PARTS) $(q).style.visibility = RIG[p].includes(q) ? 'visible' : 'hidden';
-  } catch { setTimeout(() => { if (want === pose + slot) setPose(p); }, 3000); } };
+// 体、耳、腕を1枚のキャンバスにまとめて描く。次の絵の準備ができるまでは、前の絵を描き続ける
+const PARTS = { arm_l: [196.6, 615.6, 1], arm_r: [531.3, 615.6, -1], ear_l: [142.5, 293.8, 1], ear_r: [578.1, 293.8, -1] };   // 回す中心と向き
+const TINT = { morning: 'rgba(255,190,120,.06)', evening: 'rgba(190,95,35,.17)', night: 'rgba(48,22,24,.36)' };
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const art = $('art'), cx = art.getContext('2d'), pics = {}, probe = Object.assign(document.createElement('canvas'), { width: 8, height: 8 }).getContext('2d', { willReadFrequently: true });
+const load = n => pics[n] ||= (async () => {
+  const i = new Image(); i.src = `img/${n}.webp`; await i.decode();
+  const b = self.createImageBitmap ? await createImageBitmap(i).catch(() => i) : i;
+  if (!(n in PARTS)) { probe.clearRect(0, 0, 8, 8); probe.drawImage(b, 300, 800, 80, 80, 0, 0, 8, 8); if (probe.getImageData(4, 4, 1, 1).data[3] < 200) throw new Error('blank ' + n); }   // おなかが描けるかを確かめる
+  return b;
+})().catch(e => { delete pics[n]; throw e; });
+let body = null, bits = null, drawn = '';
+const setPose = async (p, again = 0) => { pose = p;
+  try { const all = await Promise.all([p, ...Object.keys(PARTS)].map(load)); if (p !== pose) return;
+    body = all[0]; bits = Object.fromEntries(Object.keys(PARTS).map((k, i) => [k, all[i + 1]])); drawn = p; draw(performance.now());
+  } catch { if (again < 5) setTimeout(() => { if (p === pose && drawn !== p) setPose(p, again + 1); }, 400 * 2 ** again); } };
+// 触ったときの弾み。[横の伸び, 縦の伸び, 傾き, 上下]
+const REST = [1, 1, 0, 0];
+const KICK = { head: [REST, [1.03, .955, 0, 0], [.99, 1.015, 0, 0], REST], face: [REST, [.98, 1.03, 0, -32], [1.02, .98, 0, 0], REST],
+  belly: [REST, [1, 1, -2, 0], [1, 1, 2, 0], [1, 1, -1.6, 0], [1, 1, 1.2, 0], REST], arm: [REST, [1, 1, 1.6, 0], [1, 1, -1, 0], REST],
+  leg: [REST, [1.03, .95, 0, 0], [.98, 1.02, 0, -64], [1.03, .96, 0, 0], REST] };
+let kick = null;
+const bounce = z => { if (!calm.matches) kick = { k: KICK[z], t: performance.now() }; };
+const draw = now => { if (!body) return;
+  const still = calm.matches, w = (1 - Math.cos(still ? 0 : now / (slot === 'night' ? 5400 : 3600) * 2 * Math.PI)) / 2;
+  let q = REST;
+  if (kick) { const f = Math.max(0, now - kick.t) / 520 * (kick.k.length - 1), i = Math.floor(f); if (i >= kick.k.length - 1) kick = null; else { const e = (1 - Math.cos((f - i) * Math.PI)) / 2; q = kick.k[i].map((v, n) => v + (kick.k[i + 1][n] - v) * e); } }
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'source-over'; cx.clearRect(0, 0, 900, 1480);
+  cx.translate(90 + 360, 100 + 1203 + q[3]); cx.rotate(q[2] * Math.PI / 180); cx.scale(q[0] * (1 + .006 * w), q[1] * (1 + .016 * w)); cx.translate(-360, -1203);   // 足もとを中心に動かす
+  cx.drawImage(body, 0, 0, 720, 1280);
+  for (const n in PARTS) if (RIG[drawn].includes(n)) { const [x, y, s] = PARTS[n], deg = still ? 0 : n[0] === 'e' ? -2 + 6 * w : -3 + 7 * w;
+    cx.save(); cx.translate(x, y); cx.rotate(deg * s * Math.PI / 180); cx.drawImage(bits[n], -x, -y, 720, 1280); cx.restore(); }
+  if (TINT[slot]) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'source-atop'; cx.fillStyle = TINT[slot]; cx.fillRect(0, 0, 900, 1480); }
+};
+const loop = now => { requestAnimationFrame(loop); if (!$('stage').classList.contains('dancing')) draw(now); };
+requestAnimationFrame(loop);
 const rest = () => { if (!busy) setPose(SLOT_POSE[slot]); };
 const greet = () => { const a = todayAnn(); if (a && Math.random() < .7) { say('ann:' + a); pop('♪', 6, .5, .1); } else say(slot); };
 const tick = () => {
@@ -75,14 +99,6 @@ const tick = () => {
 };
 
 /* ---- 動き ---- */
-const calm = matchMedia('(prefers-reduced-motion:reduce)');
-const bounce = kind => { if (calm.matches) return;
-  const k = { head: [{}, { transform: 'scale(1.03,.955)' }, { transform: 'scale(.99,1.015)' }, {}],
-    face: [{}, { transform: 'translateY(-2.5%) scale(.98,1.03)' }, { transform: 'scale(1.02,.98)' }, {}],
-    belly: [{}, { transform: 'rotate(-2deg)' }, { transform: 'rotate(2deg)' }, { transform: 'rotate(-1.6deg)' }, { transform: 'rotate(1.2deg)' }, {}],
-    arm: [{}, { transform: 'rotate(1.6deg)' }, { transform: 'rotate(-1deg)' }, {}],
-    leg: [{}, { transform: 'scale(1.03,.95)' }, { transform: 'translateY(-5%) scale(.98,1.02)' }, { transform: 'scale(1.03,.96)' }, {}] }[kind];
-  $('squash').animate(k, { duration: 520, easing: 'ease-in-out' }); };
 const pop = (ch, n, x = .5, y = .3) => { if (calm.matches) return;
   for (let i = 0; i < n; i++) { const e = document.createElement('i'); e.textContent = ch; e.style.left = x * 100 + (Math.random() - .5) * 34 + '%'; e.style.top = y * 100 + (Math.random() - .5) * 10 + '%'; $('fx').append(e);
     e.animate([{ opacity: 0, transform: 'translateY(0) scale(.6)' }, { opacity: 1, offset: .2 }, { opacity: 0, transform: `translate(${(Math.random() - .5) * 60}px,-110px) scale(1.2)` }], { duration: 1500 + Math.random() * 900, delay: i * 110, fill: 'both' }).onfinish = () => e.remove(); } };
@@ -106,7 +122,7 @@ let guard, strokes = [];
 const zoneAt = (cx, cy) => {
   const r = $('mee').getBoundingClientRect(), x = (cx - r.left) / r.width * 1152, y = (cy - r.top) / r.height * 2048;
   if (x < 0 || x > 1152 || y < 110 || y > 1960) return null;
-  if (ARMS[pose].some(([a, b, q]) => Math.hypot(x - a, y - b) < q)) return 'arm';
+  if (ARMS[drawn || 'base'].some(([a, b, q]) => Math.hypot(x - a, y - b) < q)) return 'arm';
   if (((x - 577) / 290) ** 2 + ((y - 680) / 230) ** 2 < 1) return 'face';
   if (y < 900) return ((x - 577) / 575) ** 2 + ((y - 560) / 440) ** 2 < 1 ? 'head' : null;
   if (x < 215 || x > 960) return null;

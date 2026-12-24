@@ -18,20 +18,8 @@ svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-li
 
 /* 足の裏は画像の上から94%の位置 */
 #mee{outline:0;position:absolute;left:50%;height:var(--h);aspect-ratio:9/16;bottom:calc(var(--floor) - var(--h)*.06);transform:translateX(-50%);touch-action:none;cursor:pointer}
-#squash,#breath{position:absolute;inset:0;transform-origin:50% 94%}
-#mee canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.part{visibility:hidden;will-change:transform}
-#breath{animation:breath 3.6s ease-in-out infinite;will-change:transform}
-#ear_l{transform-origin:19.8% 23%;animation:el 3.6s ease-in-out infinite}
-#ear_r{transform-origin:80.3% 23%;animation:er 3.6s ease-in-out infinite}
-#arm_l{transform-origin:27.3% 48.1%;animation:al 3.6s ease-in-out infinite}
-#arm_r{transform-origin:73.8% 48.1%;animation:ar 3.6s ease-in-out infinite}
-@keyframes breath{50%{transform:scale(1.006,1.016)}}
-@keyframes el{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(4deg)}}
-@keyframes er{0%,100%{transform:rotate(2deg)}50%{transform:rotate(-4deg)}}
-@keyframes al{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
-@keyframes ar{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-4deg)}}
-[data-slot=night] :is(#breath,.part){animation-duration:5.4s}
+/* 揺れてもはみ出さないよう、絵のまわりに余白を付けたキャンバス */
+#art{position:absolute;left:-12.5%;top:-7.8125%;width:125%;height:115.625%;pointer-events:none}
 [data-slot=morning] #dance{filter:brightness(.98) sepia(.08)}
 [data-slot=evening] #dance{filter:brightness(.93) sepia(.22) saturate(1.2)}
 [data-slot=night] #dance{filter:brightness(.72) sepia(.28) saturate(1.1)}
@@ -39,7 +27,7 @@ svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-li
 
 /* 踊りの動画は左右の端が切れているので、画面の幅いっぱいに広げて隠す */
 #dance{position:absolute;left:0;width:100cqw;height:177.78cqw;bottom:min(calc(var(--floor) - 10.67cqw),calc(100cqh - 173cqw));visibility:hidden;pointer-events:none;transform-origin:50% 94%}
-.dancing #dance{visibility:visible}.dancing #mee{visibility:hidden}
+.dancing #dance{visibility:visible}.dancing #mee{visibility:hidden;opacity:0}
 
 #bubble{position:absolute;z-index:3;left:50%;bottom:calc(3cqh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);min-height:56px;padding:12px 24px;border:0;border-radius:28px;background:var(--paper);font-weight:700;font-size:19px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 6px 20px #4a241833;transition:opacity .25s}
 #bubble::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-12px;border:solid transparent;border-width:0 12px 12px;border-bottom-color:var(--paper)}
@@ -69,4 +57,3 @@ ul{list-style:none}#list{margin-top:12px}
 #toast{position:fixed;z-index:9;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 18px;border:0;border-radius:26px;background:var(--ink);color:#fff;font-size:15px;margin:0}
 #toast.on{display:flex}
 #toast button{flex:none;min-height:40px;border:0;background:none;color:#ffc4d6;font-weight:700}
-@media(prefers-reduced-motion:reduce){#breath,.part{animation:none}}
