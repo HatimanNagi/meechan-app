@@ -1,0 +1,72 @@
+:root{color-scheme:light;--ink:#5a3540;--pink:#d9487c;--soft:#fbdde6;--paper:#fff8f6;--line:#eec3cf}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e9c4b4;color:var(--ink);font:500 16px/1.6 'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;overflow:hidden}
+h2,h3,p,ul{margin:0;padding:0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+
+#stage{position:relative;height:100%;width:min(100%,62vh);margin:auto;overflow:hidden;container-type:size;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  --h:min(80cqh,160cqw);--floor:18cqh}
+#bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
+header{position:absolute;z-index:4;inset:0 0 auto;display:flex;gap:8px;align-items:flex-start;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 0}
+#clock{flex:1;line-height:1.2;color:#fff;text-shadow:0 1px 6px #4a2418cc,0 0 2px #4a2418aa}
+#time{display:block;font-size:30px}#date{font-size:14px;font-weight:700}
+header button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border:0;border-radius:22px;background:var(--paper);font-weight:700;font-size:14px}
+svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 足の裏は画像の上から94%の位置 */
+#mee{position:absolute;left:50%;height:var(--h);aspect-ratio:9/16;bottom:calc(var(--floor) - var(--h)*.06);transform:translateX(-50%);touch-action:none;cursor:pointer}
+#squash,#breath{position:absolute;inset:0;transform-origin:50% 94%}
+#mee img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.part{visibility:hidden;will-change:transform}
+#breath{animation:breath 3.6s ease-in-out infinite;will-change:transform}
+#ear_l{transform-origin:19.8% 23%;animation:el 3.6s ease-in-out infinite}
+#ear_r{transform-origin:80.3% 23%;animation:er 3.6s ease-in-out infinite}
+#arm_l{transform-origin:27.3% 48.1%;animation:al 3.6s ease-in-out infinite}
+#arm_r{transform-origin:73.8% 48.1%;animation:ar 3.6s ease-in-out infinite}
+@keyframes breath{50%{transform:scale(1.006,1.016)}}
+@keyframes el{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(4deg)}}
+@keyframes er{0%,100%{transform:rotate(2deg)}50%{transform:rotate(-4deg)}}
+@keyframes al{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
+@keyframes ar{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-4deg)}}
+[data-slot=night] :is(#breath,.part){animation-duration:5.4s}
+[data-slot=morning] :is(#mee,#dance){filter:brightness(.98) sepia(.08)}
+[data-slot=evening] :is(#mee,#dance){filter:brightness(.93) sepia(.22) saturate(1.2)}
+[data-slot=night] :is(#mee,#dance){filter:brightness(.72) sepia(.28) saturate(1.1)}
+#shadow{position:absolute;left:50%;bottom:calc(var(--floor) - 1.6cqh);width:calc(var(--h)*.42);height:4cqh;transform:translateX(-50%);background:radial-gradient(closest-side,#3c1e1099,#3c1e1000)}
+
+/* 踊りの動画は左右の端が切れているので、画面の幅いっぱいに広げて隠す */
+#dance{position:absolute;left:0;width:100cqw;height:177.78cqw;bottom:min(calc(var(--floor) - 10.67cqw),calc(100cqh - 173cqw));visibility:hidden;pointer-events:none;transform-origin:50% 94%}
+.dancing #dance{visibility:visible}.dancing #mee{visibility:hidden}
+
+#bubble{position:absolute;z-index:3;left:50%;bottom:calc(3cqh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);min-height:56px;padding:12px 24px;border:0;border-radius:28px;background:var(--paper);font-weight:700;font-size:19px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 6px 20px #4a241833;transition:opacity .25s}
+#bubble::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-12px;border:solid transparent;border-width:0 12px 12px;border-bottom-color:var(--paper)}
+#bubble.off{opacity:0;pointer-events:none}
+
+#fx{position:absolute;inset:0;pointer-events:none;z-index:2}
+#fx i{position:absolute;font:700 26px/1 'Zen Maru Gothic',sans-serif;color:#ff7fa9;text-shadow:0 0 4px #fff}
+
+dialog{width:min(100%,520px);max-width:none;max-height:86%;margin:auto auto 0;border:0;border-radius:24px 24px 0 0;padding:0 20px calc(28px + env(safe-area-inset-bottom,0px));background:var(--paper);color:var(--ink);overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#4a241877}
+.top{position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:14px 0 10px;background:var(--paper)}
+h2{font-size:24px;line-height:1.2}h3{font-size:18px;margin-top:28px}
+.help{font-size:14px;line-height:1.6;margin:4px 0 10px;color:#7a5460}
+label{display:block;font-weight:700;font-size:14px;margin:14px 0 4px}
+dialog button{min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--soft);font-weight:700;font-size:15px}
+dialog button.main,.chips [aria-pressed=true]{background:var(--pink);color:#fff}
+dialog button.quiet{background:none;padding:0;text-decoration:underline;font-size:14px}
+input,textarea,select{width:100%;min-height:46px;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-size:16px}
+textarea{display:block;resize:vertical}
+ul{list-style:none}#list{margin-top:12px}
+#list li{display:flex;gap:8px;align-items:center;margin-bottom:8px}#list textarea{min-height:46px;height:46px;resize:none;field-sizing:content;height:auto}
+#list button,#anns .del{flex:none;padding:0 12px;font-size:14px}
+.row{display:flex;gap:8px;margin-top:8px}.row button{flex:1}
+#anns li{display:grid;grid-template-columns:minmax(0,1fr) 68px 68px auto;gap:6px;align-items:center;margin-bottom:8px}
+#anns select{padding:9px 4px 9px 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+#toast{position:fixed;z-index:9;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 18px;border:0;border-radius:26px;background:var(--ink);color:#fff;font-size:15px;margin:0}
+#toast.on{display:flex}
+#toast button{flex:none;min-height:40px;border:0;background:none;color:#ffc4d6;font-weight:700}
+@media(prefers-reduced-motion:reduce){#breath,.part{animation:none}}

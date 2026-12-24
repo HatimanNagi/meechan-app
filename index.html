@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>メェちゃん</title>
+<meta name="claude:search" content="A virtual pet page starring a pink plush sheep in a cosy room. The room, pose and lines change with the time of day; touching the head, face, tummy, arms or feet gets a different reaction, and stroking the head three times makes it dance. Visitors can set a nickname and special days, and edit the sheep's lines. Japanese, photo-like, soft pink.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e9c4b4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="stage">
+  <img id="bg" alt="">
+  <header>
+    <p id="clock"><b id="time"></b><span id="date"></span></p>
+    <button id="openLines" aria-label="セリフの編集"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg>セリフ</button>
+    <button id="openSet" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定</button>
+  </header>
+  <div id="shadow"></div>
+  <div id="mee" role="img" aria-label="メェちゃん"><div id="squash"><div id="breath">
+    <img id="body" alt="" draggable="false">
+    <img id="arm_l" class="part" src="img/arm_l.webp" alt="" draggable="false">
+    <img id="arm_r" class="part" src="img/arm_r.webp" alt="" draggable="false">
+    <img id="ear_l" class="part" src="img/ear_l.webp" alt="" draggable="false">
+    <img id="ear_r" class="part" src="img/ear_r.webp" alt="" draggable="false">
+  </div></div></div>
+  <video id="dance" src="dance.webm" muted playsinline preload="auto"></video>
+  <div id="fx" aria-hidden="true"></div>
+  <button id="bubble" aria-live="polite"><span id="say"></span></button>
+</main>
+
+<dialog id="linesDlg" aria-labelledby="h1l">
+  <div class="top"><h2 id="h1l">セリフ</h2><button class="close">閉じる</button></div>
+  <p class="help">メェちゃんが話す場面を選んで、セリフを書きます。いくつかあるときは、その中から1つをランダムに話します。</p>
+  <label for="cond">場面</label>
+  <select id="cond"></select>
+  <ul id="list"></ul>
+  <form id="addForm"><label for="newLine">新しいセリフ</label>
+    <textarea id="newLine" rows="2" maxlength="80" placeholder="例：気持ちいいメェ"></textarea>
+    <div class="row"><button type="button" id="insCall">呼び方を入れる</button><button class="main">追加する</button></div></form>
+  <p class="help">「{呼び方}」と書いたところは、設定した呼び方に変わります。</p>
+  <button id="resetLines" class="quiet">この場面を最初のセリフに戻す</button>
+</dialog>
+
+<dialog id="setDlg" aria-labelledby="h1s">
+  <div class="top"><h2 id="h1s">設定</h2><button class="close">閉じる</button></div>
+  <label for="userName">あなたの名前</label><input id="userName" maxlength="20" autocomplete="off">
+  <label for="callName">メェちゃんからの呼び方</label><input id="callName" maxlength="20" autocomplete="off" placeholder="例：siriちゃん">
+  <h3>記念日</h3>
+  <p class="help">その日に開くと、特別なセリフを話します。</p>
+  <ul id="anns"></ul>
+  <button id="addAnn">記念日を追加する</button>
+  <h3>お試し</h3>
+  <p class="help">ほかの時間帯や記念日の様子を、今すぐ見られます。開き直すと元に戻ります。</p>
+  <div id="tryBtns" class="chips"></div>
+  <h3>バックアップ</h3>
+  <p class="help">設定とセリフは、このスマホの中だけに保存されます。下の文字をコピーして残しておくと、あとで戻せます。</p>
+  <textarea id="backup" rows="3" spellcheck="false" aria-label="バックアップの文字"></textarea>
+  <div class="row"><button id="copyBk">コピーする</button><button id="loadBk">この文字から戻す</button></div>
+</dialog>
+<div id="toast" role="status"><span></span><button>元に戻す</button></div>
+<script src="lines.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
