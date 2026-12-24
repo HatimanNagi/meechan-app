@@ -1,5 +1,5 @@
 :root{color-scheme:light;--ink:#5a3540;--pink:#d9487c;--soft:#fbdde6;--paper:#fff8f6;--line:#eec3cf}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{margin:0;background:#e9c4b4;color:var(--ink);font:500 16px/1.6 'Zen Maru Gothic','Hiragino Maru Gothic ProN',sans-serif;overflow:hidden}
 h2,h3,p,ul{margin:0;padding:0}
@@ -17,9 +17,9 @@ header button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 
 svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* 足の裏は画像の上から94%の位置 */
-#mee{position:absolute;left:50%;height:var(--h);aspect-ratio:9/16;bottom:calc(var(--floor) - var(--h)*.06);transform:translateX(-50%);touch-action:none;cursor:pointer}
+#mee{outline:0;position:absolute;left:50%;height:var(--h);aspect-ratio:9/16;bottom:calc(var(--floor) - var(--h)*.06);transform:translateX(-50%);touch-action:none;cursor:pointer}
 #squash,#breath{position:absolute;inset:0;transform-origin:50% 94%}
-#mee img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mee canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .part{visibility:hidden;will-change:transform}
 #breath{animation:breath 3.6s ease-in-out infinite;will-change:transform}
 #ear_l{transform-origin:19.8% 23%;animation:el 3.6s ease-in-out infinite}
@@ -32,9 +32,9 @@ svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-li
 @keyframes al{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
 @keyframes ar{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-4deg)}}
 [data-slot=night] :is(#breath,.part){animation-duration:5.4s}
-[data-slot=morning] :is(#mee,#dance){filter:brightness(.98) sepia(.08)}
-[data-slot=evening] :is(#mee,#dance){filter:brightness(.93) sepia(.22) saturate(1.2)}
-[data-slot=night] :is(#mee,#dance){filter:brightness(.72) sepia(.28) saturate(1.1)}
+[data-slot=morning] #dance{filter:brightness(.98) sepia(.08)}
+[data-slot=evening] #dance{filter:brightness(.93) sepia(.22) saturate(1.2)}
+[data-slot=night] #dance{filter:brightness(.72) sepia(.28) saturate(1.1)}
 #shadow{position:absolute;left:50%;bottom:calc(var(--floor) - 1.6cqh);width:calc(var(--h)*.42);height:4cqh;transform:translateX(-50%);background:radial-gradient(closest-side,#3c1e1099,#3c1e1000)}
 
 /* 踊りの動画は左右の端が切れているので、画面の幅いっぱいに広げて隠す */

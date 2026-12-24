@@ -52,8 +52,18 @@ let trial = null, slot = '', pose = '', backT, busy = false;
 const realSlot = (h = new Date().getHours()) => (SLOTS.findLast(s => h >= s[2]) || SLOTS[4])[0];
 const nowSlot = () => trial?.slot || realSlot();
 const todayAnn = () => { if (trial) return trial.ann || null; const n = new Date(); return state.anns.find(a => a.m === n.getMonth() + 1 && a.d === n.getDate())?.id || null; };
-const setPose = p => { if (p === pose) return; pose = p; $('body').src = `img/${p}.webp`;
-  for (const q of ['ear_l', 'ear_r', 'arm_l', 'arm_r']) $(q).style.visibility = RIG[p].includes(q) ? 'visible' : 'hidden'; };
+// 絵は読み込みが終わってから canvas に描く。それまでは前の絵を残すので、メェちゃんが消えない
+const TINT = { morning: 'brightness(.98) sepia(.08)', evening: 'brightness(.93) sepia(.22) saturate(1.2)', night: 'brightness(.72) sepia(.28) saturate(1.1)' };
+const PARTS = ['ear_l', 'ear_r', 'arm_l', 'arm_r'], pics = {};
+const load = n => pics[n] ||= new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { delete pics[n]; ng(new Error(n)); }; i.src = `img/${n}.webp`; });
+const paint = (id, img) => { const c = $(id).getContext('2d'); c.clearRect(0, 0, 720, 1280); c.filter = TINT[slot] || 'none'; c.drawImage(img, 0, 0, 720, 1280); };
+let shown = '';                  // 今、画面に描かれている絵と時間帯
+const setPose = async p => { pose = p; const want = p + slot; if (want === shown) return;
+  try { const all = await Promise.all([p, ...PARTS].map(load)); if (want !== pose + slot || want === shown) return;
+    if (!shown.endsWith(slot) || !shown) PARTS.forEach((q, i) => paint(q, all[i + 1]));
+    paint('body', all[0]); shown = want; $('mee').dataset.pose = p;
+    for (const q of PARTS) $(q).style.visibility = RIG[p].includes(q) ? 'visible' : 'hidden';
+  } catch { setTimeout(() => { if (want === pose + slot) setPose(p); }, 3000); } };
 const rest = () => { if (!busy) setPose(SLOT_POSE[slot]); };
 const greet = () => { const a = todayAnn(); if (a && Math.random() < .7) { say('ann:' + a); pop('♪', 6, .5, .1); } else say(slot); };
 const tick = () => {
@@ -84,7 +94,7 @@ const react = (zone, x, y) => {
 const dance = () => {
   if (busy) return; busy = true; clearTimeout(backT); clearTimeout(guard);
   const v = $('dance'); v.currentTime = 0;
-  const end = () => { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); $('stage').classList.remove('dancing'); pose = ''; rest(); strokes = []; };
+  const end = () => { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); $('stage').classList.remove('dancing'); rest(); strokes = []; };
   v.onended = end; v.onerror = end; guard = setTimeout(end, 6000);
   say('dance');
   v.play().then(() => { if (!busy) return; $('stage').classList.add('dancing'); pop('♪', 8, .5, .1);
@@ -173,5 +183,5 @@ tick(); setInterval(tick, 5000);
 setInterval(() => { if (!busy && !document.hidden && !document.querySelector('dialog[open]') && $('bubble').classList.contains('off')) greet(); }, 40000);
 setInterval(() => { if (slot === 'night' && !busy && !document.hidden) pop('z', 2, .68, .2); }, 4500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (!busy) greet(); } });
-addEventListener('load', () => { for (const p of Object.keys(RIG)) new Image().src = `img/${p}.webp`; });
+addEventListener('load', () => { for (const p of Object.keys(RIG)) load(p).catch(() => {}); });
 }
