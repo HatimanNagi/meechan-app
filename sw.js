@@ -1,7 +1,7 @@
 // オフラインでも開けるようにする。画像や動画を差し替えたら、VERSION を1つ上げる
-const VERSION = 'mee-1';
-const IMGS = ['base', 'morning', 'day', 'snack', 'night', 'head', 'face', 'belly', 'limbs', 'ear_l', 'ear_r', 'arm_l', 'arm_r', 'bg_morning', 'bg_day', 'bg_evening', 'bg_night'];
-const FILES = ['./', 'style.css', 'lines.js', 'app.js', 'manifest.webmanifest', 'dance.webm', 'img/icon-192.png', ...IMGS.map(n => `img/${n}.webp`)];
+const VERSION = 'mee-5';
+const IMGS = ['base', 'morning', 'day', 'snack', 'snack_choco', 'snack_matcha', 'donut_ichigo', 'donut_choco', 'donut_matcha', 'night', 'head', 'face', 'belly', 'limbs', 'ear_l', 'ear_r', 'arm_l', 'arm_r', 'bg_morning', 'bg_day', 'bg_evening', 'bg_night'];
+const FILES = ['./', 'style.css', 'lines.js', 'app.js', 'activity.js', 'diary.js', 'manifest.webmanifest', 'dance.webm', 'walk.webm', 'train.webm', 'joy.webm', 'img/icon-192.png', ...IMGS.map(n => `img/${n}.webp`)];
 const media = /\.(webp|png|webm)$/;
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('mee-') && k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())));

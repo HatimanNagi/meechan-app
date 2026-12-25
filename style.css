@@ -10,26 +10,29 @@ button{cursor:pointer}
 #stage{position:relative;height:100%;width:min(100%,62vh);margin:auto;overflow:hidden;container-type:size;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   --h:min(80cqh,160cqw);--floor:18cqh}
 #bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
-header{position:absolute;z-index:4;inset:0 0 auto;display:flex;gap:8px;align-items:flex-start;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 0}
+header{position:absolute;z-index:4;inset:0 0 auto;display:flex;gap:6px;align-items:flex-start;padding:calc(12px + env(safe-area-inset-top,0px)) 12px 0}
 #clock{flex:1;line-height:1.2;color:#fff;text-shadow:0 1px 6px #4a2418cc,0 0 2px #4a2418aa}
 #time{display:block;font-size:30px}#date{font-size:14px;font-weight:700}
-header button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border:0;border-radius:22px;background:var(--paper);font-weight:700;font-size:14px}
+header button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;width:54px;height:56px;padding:0;border:0;border-radius:18px;background:var(--paper);font-weight:700;font-size:13px;line-height:1.35}
 svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 /* 足の裏は画像の上から94%の位置 */
 #mee{outline:0;position:absolute;left:50%;height:var(--h);aspect-ratio:9/16;bottom:calc(var(--floor) - var(--h)*.06);transform:translateX(-50%);touch-action:none;cursor:pointer}
 /* 揺れてもはみ出さないよう、絵のまわりに余白を付けたキャンバス */
 #art{position:absolute;left:-12.5%;top:-7.8125%;width:125%;height:115.625%;pointer-events:none}
-[data-slot=morning] #dance{filter:brightness(.98) sepia(.08)}
-[data-slot=evening] #dance{filter:brightness(.93) sepia(.22) saturate(1.2)}
-[data-slot=night] #dance{filter:brightness(.72) sepia(.28) saturate(1.1)}
+[data-slot=morning] .clip{filter:brightness(.98) sepia(.08) saturate(1.09) hue-rotate(-1deg)}
+[data-slot=evening] .clip{filter:brightness(.88) sepia(.22) saturate(1.4) hue-rotate(-4deg)}
+[data-slot=night] .clip{filter:brightness(.68) sepia(.1) saturate(1.22) hue-rotate(-7deg)}
 #shadow{position:absolute;left:50%;bottom:calc(var(--floor) - 1.6cqh);width:calc(var(--h)*.42);height:4cqh;transform:translateX(-50%);background:radial-gradient(closest-side,#3c1e1099,#3c1e1000)}
 
 /* 踊りの動画は左右の端が切れているので、画面の幅いっぱいに広げて隠す */
-#dance{position:absolute;left:0;width:100cqw;height:177.78cqw;bottom:min(calc(var(--floor) - 10.67cqw),calc(100cqh - 173cqw));visibility:hidden;pointer-events:none;transform-origin:50% 94%}
-.dancing #dance{visibility:visible}.dancing #mee{visibility:hidden;opacity:0}
+.clip{position:absolute;left:0;width:100cqw;height:177.78cqw;bottom:min(calc(var(--floor) - 10.67cqw),calc(100cqh - 173cqw));visibility:hidden;pointer-events:none;transform-origin:50% 94%}
+.dancing .clip.on:not([loop]),.walking:not(.dancing) .clip.on[loop]{visibility:visible}
+/* 歩いている間も触れるように、元の絵は透明にするだけで残す */
+.walking #art{opacity:0}
+.dancing #mee{visibility:hidden;opacity:0}
 
-#bubble{position:absolute;z-index:3;left:50%;bottom:calc(3cqh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);min-height:56px;padding:12px 24px;border:0;border-radius:28px;background:var(--paper);font-weight:700;font-size:19px;line-height:1.45;overflow-wrap:anywhere;box-shadow:0 6px 20px #4a241833;transition:opacity .25s}
+#bubble{position:absolute;z-index:3;left:50%;bottom:calc(3cqh + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);min-height:56px;padding:12px 24px;border:0;border-radius:28px;background:var(--paper);font-weight:700;font-size:19px;line-height:1.45;overflow-wrap:anywhere;text-wrap:balance;word-break:auto-phrase;box-shadow:0 6px 20px #4a241833;transition:opacity .25s}
 #bubble::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-12px;border:solid transparent;border-width:0 12px 12px;border-bottom-color:var(--paper)}
 #bubble.off{opacity:0;pointer-events:none}
 
@@ -57,3 +60,50 @@ ul{list-style:none}#list{margin-top:12px}
 #toast{position:fixed;z-index:9;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:none;gap:12px;align-items:center;width:max-content;max-width:calc(100% - 24px);padding:8px 10px 8px 18px;border:0;border-radius:26px;background:var(--ink);color:#fff;font-size:15px;margin:0}
 #toast.on{display:flex}
 #toast button{flex:none;min-height:40px;border:0;background:none;color:#ffc4d6;font-weight:700}
+
+/* 日記 */
+[hidden]{display:none!important}
+dialog.tall{height:94%;max-height:94%}
+.top h2{flex:1}.top{gap:10px}
+.wide{width:100%;margin-top:14px}#diaSave{margin-top:22px;min-height:50px}
+#draftBox{padding:12px 14px;border-radius:16px;background:var(--soft);font-weight:700}#draftBox button{background:var(--paper)}#draftBox .main{background:var(--pink)}
+#diaList h3{margin:22px 0 8px}
+#diaList .item{display:flex;gap:12px;align-items:center;width:100%;min-height:72px;margin-bottom:8px;padding:10px 12px;border-radius:16px;background:#fff;border:1.5px solid var(--line);text-align:left;font-weight:500}
+.item .day{flex:none;width:38px;text-align:center;font-weight:700;font-size:22px;line-height:1.1;color:var(--pink)}.item .day small{display:block;font-size:13px;color:var(--ink)}
+.item .tx{flex:1}.item b{display:block}.item b,.item span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.item span{display:block;font-size:14px;color:#7a5460}
+.item img{flex:none;width:52px;height:52px;object-fit:cover;border-radius:10px}
+.empty{padding:30px 0;text-align:center}
+#vRead h3{margin:2px 0 14px;font-size:24px;line-height:1.35;overflow-wrap:anywhere}#vRead time{font-size:14px;font-weight:700}
+#vRead .ph{display:block;width:100%;border-radius:14px;margin-bottom:12px}#vRead .body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}
+.word{display:flex;gap:14px;align-items:center;margin:22px 0 6px}.word img{flex:none;width:68px;height:68px;border-radius:50%;object-fit:cover}
+.word p{position:relative;flex:1;padding:12px 16px;border-radius:18px;background:var(--soft);font-weight:700;overflow-wrap:anywhere}
+.word p::before{content:'';position:absolute;left:-9px;top:50%;margin-top:-8px;border:solid transparent;border-width:8px 10px 8px 0;border-right-color:var(--soft)}
+#diaPics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}#diaPics div{position:relative}#diaPics img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px}
+#diaPics button{position:absolute;right:4px;top:4px;min-height:36px;padding:0 10px;font-size:13px;background:var(--paper)}
+#comp{display:block;max-width:100%;margin:0 auto;border-radius:12px;touch-action:none;background:#ddd}
+.slide{display:flex;align-items:center;gap:12px;margin-top:8px}.slide label{flex:none;width:52px;margin:0}
+input[type=range]{padding:0;min-height:40px;border:0;background:none;accent-color:var(--pink)}
+#cFlip{margin-top:8px}
+
+/* 運動とおやつ */
+.running header{display:none}
+#hud{position:absolute;z-index:4;inset:0 0 auto;display:flex;gap:8px;align-items:center;margin:calc(10px + env(safe-area-inset-top,0px)) 10px 0;padding:10px 12px 10px 18px;border-radius:24px;background:var(--paper)}
+#hud div{flex:1;line-height:1.2}#hud span{display:block;font-size:13px;font-weight:700}#hudTime{display:block;font-size:32px;font-variant-numeric:tabular-nums}
+#hud button{flex:none;min-height:48px;padding:0 14px;border:0;border-radius:24px;background:var(--soft);font-weight:700;font-size:15px}#hud .main{background:var(--pink);color:#fff}
+h3.first{margin:0 0 8px}#actDlg .help{margin-top:10px}
+.check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:15px}.check input{flex:none;width:24px;min-height:24px;accent-color:var(--pink)}
+#week{font-size:18px;font-weight:700}
+.cal{display:flex;align-items:center;margin-top:22px}.cal h3{flex:1;margin:0;text-align:center}.cal button{width:48px;padding:0;font-size:22px}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;text-align:center}#cal span{font-size:13px;font-weight:700}
+#cal button{min-height:44px;padding:0;background:none;border-radius:14px;font-weight:500}#cal .did{background:var(--pink);color:#fff;font-weight:700}#cal .now{box-shadow:inset 0 0 0 2px var(--pink)}#cal [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+#dayLog{margin-top:14px}#dayLog li{display:flex;gap:10px;align-items:center;margin-top:8px}#dayLog li span{flex:1}
+#doneText{font-size:18px;font-weight:700}#doneGift{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:48px;font-weight:700}#doneGift img{width:44px;height:44px}
+#tray{position:absolute;z-index:4;inset:auto 0 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--paper)}
+#tray>div:first-child{display:flex;gap:10px;align-items:center}#snackHelp{flex:1;font-size:14px;font-weight:700;line-height:1.45;text-wrap:balance;word-break:auto-phrase}
+#trayClose{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--soft);font-weight:700;font-size:15px}
+#snacks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+#snacks button{display:flex;flex-direction:column;align-items:center;padding:6px 4px;border:0;border-radius:20px;background:var(--soft);font-weight:700;font-size:14px;line-height:1.4;touch-action:none;cursor:grab}
+#snacks img{width:64px;height:64px;pointer-events:none}#snacks button:disabled{opacity:.45;cursor:default}#snacks .away img{opacity:.2}
+.feeding #bubble{bottom:calc(var(--tray) + 14px)}
+/* 指で運んでいるドーナツ */
+#carry{position:absolute;z-index:5;left:0;top:0;width:88px;height:88px;margin:-44px 0 0 -44px;pointer-events:none;filter:drop-shadow(0 8px 8px #4a241855)}

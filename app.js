@@ -7,7 +7,7 @@ const BG = { morning: 'morning', day: 'day', snack: 'day', evening: 'evening', n
 // 絵ごとの、別に動かせる部分
 const RIG = {
   base: ['ear_l', 'ear_r', 'arm_l', 'arm_r'], snack: ['ear_l', 'ear_r'], head: ['ear_l', 'ear_r'], face: ['ear_l', 'ear_r'],
-  belly: ['ear_l', 'ear_r'], morning: ['ear_r'], day: ['ear_l'], limbs: ['ear_l'], night: []
+  belly: ['ear_l', 'ear_r'], snack_choco: ['ear_l', 'ear_r'], snack_matcha: ['ear_l', 'ear_r'], morning: ['ear_r'], day: ['ear_l'], limbs: ['ear_l'], night: []
 };
 const SLOT_POSE = { morning: 'morning', day: 'day', snack: 'snack', evening: 'base', night: 'night' };
 const TOUCH_POSE = { head: 'head', face: 'face', belly: 'belly', arm: 'limbs', leg: 'limbs' };
@@ -16,7 +16,7 @@ const L = [[160, 1280, 110], [200, 1130, 120], [270, 1010, 80]], R = [[1025, 126
 const UP_R = [[1005, 820, 115], [950, 970, 110]], UP_L = [[290, 710, 105], [250, 930, 125]];
 const FRONT = [[425, 1130, 105], [735, 1130, 105], [280, 1080, 90], [890, 1080, 90]];
 const ARMS = { base: [...L, ...R], head: [...L, ...R], face: [...L, ...R], day: [...L, ...UP_R], limbs: [...L, ...UP_R],
-  morning: [...UP_L, ...R], snack: FRONT, belly: FRONT, night: [[365, 715, 110], [785, 715, 110], [280, 960, 125], [880, 960, 125]] };
+  morning: [...UP_L, ...R], snack: FRONT, snack_choco: FRONT, snack_matcha: FRONT, belly: FRONT, night: [[365, 715, 110], [785, 715, 110], [280, 960, 125], [880, 960, 125]] };
 
 const defaults = () => ({ name: '', call: '', lines: {}, anns: [
   { id: 'birthday', name: '誕生日', m: 0, d: 0 }, { id: 'christmas', name: 'クリスマス', m: 12, d: 25 }, { id: 'halloween', name: 'ハロウィン', m: 10, d: 31 }] });
@@ -64,7 +64,7 @@ const load = n => pics[n] ||= (async () => {
   return b;
 })().catch(e => { delete pics[n]; throw e; });
 let body = null, bits = null, drawn = '';
-const setPose = async (p, again = 0) => { pose = p;
+const setPose = async (p, again = 0) => { pose = p; if (!again) gaitVideo(null);
   try { const all = await Promise.all([p, ...Object.keys(PARTS)].map(load)); if (p !== pose) return;
     body = all[0]; bits = Object.fromEntries(Object.keys(PARTS).map((k, i) => [k, all[i + 1]])); drawn = p; draw(performance.now());
   } catch { if (again < 5) setTimeout(() => { if (p === pose && drawn !== p) setPose(p, again + 1); }, 400 * 2 ** again); } };
@@ -79,17 +79,29 @@ const draw = now => { if (!body) return;
   const still = calm.matches, w = (1 - Math.cos(still ? 0 : now / (slot === 'night' ? 5400 : 3600) * 2 * Math.PI)) / 2;
   let q = REST;
   if (kick) { const f = Math.max(0, now - kick.t) / 520 * (kick.k.length - 1), i = Math.floor(f); if (i >= kick.k.length - 1) kick = null; else { const e = (1 - Math.cos((f - i) * Math.PI)) / 2; q = kick.k[i].map((v, n) => v + (kick.k[i + 1][n] - v) * e); } }
+  let arm = -3 + 7 * w;
+  if (gait && gait !== 'rest' && !still) { const s = Math.sin(now / (gait === 'walk' ? 900 : 1700) * 2 * Math.PI);
+    if (gait === 'walk') { q = [q[0], q[1], q[2] + 2.4 * s, q[3] - Math.abs(s) * 20]; arm = 9 * s; } else { const d = (1 + s) / 2; q = [q[0] * (1 + .02 * d), q[1] * (1 - .05 * d), q[2], q[3]]; arm = -4 + 14 * (1 - d); } }
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'source-over'; cx.clearRect(0, 0, 900, 1480);
   cx.translate(90 + 360, 100 + 1203 + q[3]); cx.rotate(q[2] * Math.PI / 180); cx.scale(q[0] * (1 + .006 * w), q[1] * (1 + .016 * w)); cx.translate(-360, -1203);   // 足もとを中心に動かす
   cx.drawImage(body, 0, 0, 720, 1280);
-  for (const n in PARTS) if (RIG[drawn].includes(n)) { const [x, y, s] = PARTS[n], deg = still ? 0 : n[0] === 'e' ? -2 + 6 * w : -3 + 7 * w;
+  for (const n in PARTS) if (RIG[drawn].includes(n)) { const [x, y, s] = PARTS[n], deg = still ? 0 : n[0] === 'e' ? -2 + 6 * w : arm * (gait === 'walk' && n === 'arm_r' ? -1 : 1);
     cx.save(); cx.translate(x, y); cx.rotate(deg * s * Math.PI / 180); cx.drawImage(bits[n], -x, -y, 720, 1280); cx.restore(); }
   if (TINT[slot]) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'source-atop'; cx.fillStyle = TINT[slot]; cx.fillRect(0, 0, 900, 1480); }
 };
-const loop = now => { requestAnimationFrame(loop); if (!$('stage').classList.contains('dancing')) draw(now); };
+const loop = now => { requestAnimationFrame(loop); if (!$('stage').matches('.dancing, .walking') && !document.querySelector('.tall[open]')) draw(now); };
 requestAnimationFrame(loop);
-const rest = () => { if (!busy) setPose(SLOT_POSE[slot]); };
-const greet = () => { const a = todayAnn(); if (a && Math.random() < .7) { say('ann:' + a); pop('♪', 6, .5, .1); } else say(slot); };
+let gait = null;                 // 運動中の動き（'walk' か 'train'）
+const rest = () => { if (busy) return; setPose(gait ? 'base' : SLOT_POSE[slot]); if (gait && gait !== 'rest') gaitVideo(gait); };
+// 歩く動画と運動する動画（gait と同じ名前）。再生できないときや、触られて別の絵を見せる間は、キャンバスの絵に戻す
+let moving = null;
+const grow = v => { const k = $('mee').offsetWidth / v.offsetWidth; if (!calm.matches) v.animate([{ transform: `scale(${k})` }, { transform: 'none' }], { duration: 350, easing: 'ease-out' }); };
+const gaitVideo = name => { if (moving) { moving.pause(); moving.classList.remove('on'); } $('stage').classList.remove('walking');
+  const v = moving = name && !calm.matches ? $(name) : null; if (!v) return;
+  v.currentTime = 0;
+  v.play().then(() => { if (moving !== v) return; v.classList.add('on'); $('stage').classList.add('walking'); grow(v); }).catch(() => {}); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && moving) moving.play().catch(() => gaitVideo(null)); });
+const greet = () => { if (gait) return; const a = todayAnn(); if (a && Math.random() < .7) { say('ann:' + a); pop('♪', 6, .5, .1); } else say(slot); };
 const tick = () => {
   const n = new Date();
   $('time').textContent = `${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}`;
@@ -107,15 +119,18 @@ const react = (zone, x, y) => {
   if (zone === 'head') pop('♥', 3, x, y);
   backT = setTimeout(rest, 4500);
 };
-const dance = () => {
+// 1回だけ流す動画。終わったら next を呼ぶ。再生できなければ fail の絵を見せる
+const once = (id, cond, fx, next, fail) => {
   if (busy) return; busy = true; clearTimeout(backT); clearTimeout(guard);
-  const v = $('dance'); v.currentTime = 0;
-  const end = () => { if (!busy) return; busy = false; clearTimeout(guard); v.pause(); $('stage').classList.remove('dancing'); rest(); strokes = []; };
-  v.onended = end; v.onerror = end; guard = setTimeout(end, 6000);
-  say('dance');
-  v.play().then(() => { if (!busy) return; $('stage').classList.add('dancing'); pop('♪', 8, .5, .1);
-    const k = $('mee').offsetWidth / v.offsetWidth; if (!calm.matches) v.animate([{ transform: `scale(${k})` }, { transform: 'none' }], { duration: 350, easing: 'ease-out' }); }).catch(end);
+  const v = $(id); v.currentTime = 0; let ok = false;
+  const end = () => { if (!busy || v.onended !== end) return; v.onended = v.onerror = null; busy = false; clearTimeout(guard); v.pause(); v.classList.remove('on'); $('stage').classList.remove('dancing'); strokes = [];
+    if (!ok && fail) { setPose(fail); backT = setTimeout(rest, 3000); setTimeout(() => next?.(), 3000); } else { rest(); next?.(); } };
+  v.onended = v.onerror = end; guard = setTimeout(end, 6000);
+  say(cond); pop(...fx);
+  v.play().then(() => { if (!busy || v.onended !== end) return; ok = true; v.classList.add('on'); $('stage').classList.add('dancing'); grow(v); }).catch(end);
 };
+const dance = (cond = 'dance') => once('dance', cond, ['♪', 8, .5, .1]);
+const joy = (cond, next) => once('joy', cond, ['♥', 10, .5, .3], next, 'belly');
 let guard, strokes = [];
 
 /* ---- 触る ---- */
@@ -151,13 +166,13 @@ $('bubble').onclick = () => { if (!busy) greet(); };
 /* ---- お知らせ ---- */
 let undo, toastT;
 const toast = (msg, back) => { const t = $('toast'); undo = back; t.firstElementChild.textContent = msg; t.lastElementChild.hidden = !back; t.classList.add('on');
-  (document.querySelector('dialog[open]') || document.body).append(t);
+  ([...document.querySelectorAll('dialog[open]')].at(-1) || document.body).append(t);
   clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), back ? 7000 : 2600); };
 $('toast').lastElementChild.onclick = () => { undo?.(); $('toast').classList.remove('on'); };
 const undoable = (msg, change, redraw) => { const old = JSON.stringify(state); change(); save(); redraw(); toast(msg, () => { state = JSON.parse(old); save(); redraw(); }); };
 
 /* ---- セリフの編集 ---- */
-const conds = () => [['時間帯', SLOTS.map(([k, n], i) => [k, `${n}（${SLOTS[i][2]}時〜${i === 4 ? '翌5' : SLOTS[i + 1][2]}時）`])], ['触ったとき', TOUCH], ['特別なとき', [['dance', '踊るとき（頭を3回なでる）'], ...state.anns.map(a => ['ann:' + a.id, a.name || '名前のない記念日'])]]];
+const conds = () => [['時間帯', SLOTS.map(([k, n], i) => [k, `${n}（${SLOTS[i][2]}時〜${i === 4 ? '翌5' : SLOTS[i + 1][2]}時）`])], ['触ったとき', TOUCH], ['特別なとき', [['dance', '踊るとき（頭を3回なでる）'], ...state.anns.map(a => ['ann:' + a.id, a.name || '名前のない記念日'])]], ['運動のとき', ACT_LINES], ['おやつをあげたとき', FEED_LINES], ['日記への一言', DIARY_WORDS.map(([k, n]) => [k, n])]];
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const own = c => state.lines[c] ||= [...base(c)];
 const drawCond = () => { const v = $('cond').value; $('cond').replaceChildren(...conds().map(([g, o]) => { const x = el('optgroup', { label: g }); x.append(...o.map(([k, n]) => new Option(n, k))); return x; })); $('cond').value = v; if (!$('cond').value) $('cond').value = 'morning'; };
@@ -172,32 +187,37 @@ $('newLine').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && (e.ct
 $('addForm').onsubmit = e => { e.preventDefault(); const t = $('newLine').value.trim(); if (!t) return $('newLine').focus(); own($('cond').value).push(t); save(); $('newLine').value = ''; drawLines(); toast('セリフを追加しました'); };
 $('insCall').onclick = () => { const a = $('newLine'); a.setRangeText('{呼び方}', a.selectionStart, a.selectionEnd, 'end'); a.focus(); };
 $('resetLines').onclick = () => undoable('最初のセリフに戻しました', () => { delete state.lines[$('cond').value]; }, drawLines);
-$('openLines').onclick = () => { drawCond(); $('cond').value = slot; drawLines(); $('linesDlg').showModal(); };
+$('openLines').onclick = () => { $('setDlg').close(); drawCond(); $('cond').value = slot; drawLines(); $('linesDlg').showModal(); };
 
 /* ---- 設定 ---- */
 const nums = (n, unit) => [new Option('–', 0), ...Array.from({ length: n }, (_, i) => new Option(i + 1 + unit, i + 1))];
 const drawSet = () => {
-  $('userName').value = state.name; $('callName').value = state.call; $('backup').value = JSON.stringify(state);
+  $('userName').value = state.name; $('callName').value = state.call;
   $('anns').replaceChildren(...state.anns.map((a, i) => { const n = el('input', { value: a.name, maxLength: 20, id: 'an' + i, placeholder: '記念日の名前', ariaLabel: '記念日の名前' }), m = el('select', { id: 'am' + i, ariaLabel: a.name + 'の月' }, ...nums(12, '月')), d = el('select', { id: 'ad' + i, ariaLabel: a.name + 'の日' }, ...nums(31, '日'));
     m.value = a.m; d.value = a.d;
-    n.onchange = m.onchange = d.onchange = () => { Object.assign(a, { name: n.value.trim(), m: +m.value, d: +d.value }); save(); $('backup').value = JSON.stringify(state); drawTry(); };
+    n.onchange = m.onchange = d.onchange = () => { Object.assign(a, { name: n.value.trim(), m: +m.value, d: +d.value }); save(); drawTry(); };
     return el('li', {}, n, m, d, el('button', { className: 'del', textContent: '削除', ariaLabel: a.name + 'を削除', onclick: () => undoable('記念日を削除しました', () => { state.anns.splice(i, 1); }, drawSet) })); }));
   drawTry();
 };
 const drawTry = () => $('tryBtns').replaceChildren(...[[null, '今の時間'], ...SLOTS.map(([k, n]) => [{ slot: k }, n]), ...state.anns.filter(a => a.name).map(a => [{ ann: a.id }, a.name]), ['dance', '踊り']].map(([t, n]) =>
   el('button', { textContent: n, ariaPressed: String(JSON.stringify(t) === JSON.stringify(trial)), onclick: () => { $('setDlg').close(); if (t === 'dance') return dance(); trial = t; slot = ''; tick(); if (t?.ann) { say('ann:' + t.ann); pop('♪', 6, .5, .1); } } })));
-for (const [id, k] of [['userName', 'name'], ['callName', 'call']]) $(id).oninput = e => { state[k] = e.target.value.trim(); save(); $('backup').value = JSON.stringify(state); };
+for (const [id, k] of [['userName', 'name'], ['callName', 'call']]) $(id).oninput = e => { state[k] = e.target.value.trim(); save(); };
 $('addAnn').onclick = () => { state.anns.push({ id: 'a' + Date.now().toString(36), name: '', m: 0, d: 0 }); save(); drawSet(); $('an' + (state.anns.length - 1)).focus(); };
-$('copyBk').onclick = async () => { const b = $('backup'); try { await navigator.clipboard.writeText(b.value); toast('コピーしました'); } catch { b.focus(); b.select(); toast('文字を選びました。長押しでコピーしてください'); } };
-$('loadBk').onclick = () => { let o; try { o = JSON.parse($('backup').value); if (!o || !Array.isArray(o.anns)) throw 0; } catch { return toast('バックアップの文字を読み取れませんでした'); } undoable('バックアップから戻しました', () => { state = clean(o); }, drawSet); };
 $('openSet').onclick = () => { drawSet(); $('setDlg').showModal(); };
-for (const d of document.querySelectorAll('dialog')) { d.querySelector('.close').onclick = () => d.close(); d.onclick = e => { if (e.target === d && e.clientY < d.getBoundingClientRect().top) d.close(); }; d.onclose = () => { $('toast').classList.remove('on'); }; }
+for (const d of document.querySelectorAll('dialog')) { if (!d.querySelector('.close')) continue; d.querySelector('.close').onclick = () => d.close(); if (d.id === 'compDlg') continue; d.onclick = e => { if (e.target === d && e.clientY < d.getBoundingClientRect().top) d.close(); }; d.onclose = () => { $('toast').classList.remove('on'); }; }
+
+/* ---- 日記から使うもの ---- */
+const figure = async p => {      // 写真に重ねる、止まった姿の絵
+  const all = await Promise.all([p, ...RIG[p]].map(load)), c = Object.assign(document.createElement('canvas'), { width: 720, height: 1280 }), k = c.getContext('2d');
+  for (const b of all) k.drawImage(b, 0, 0, 720, 1280); return c; };
+window.Mee = { $, el, toast, say, pop, bounce, dance: c => dance(c), joy, rest, isBusy: () => busy, slot: () => slot,
+  hold: (p, ms) => { clearTimeout(backT); setPose(p); if (ms) backT = setTimeout(rest, ms); }, setGait: g => { gait = g; clearTimeout(backT); rest(); }, fill, linesOf, figure, getState: () => state, setState: o => { state = clean(o); save(); if ($('setDlg').open) drawSet(); } };
 
 /* ---- はじまり ---- */
 try { navigator.serviceWorker?.register('sw.js').catch(() => {}); navigator.storage?.persist?.().catch(() => {}); } catch {}
 tick(); setInterval(tick, 5000);
 setInterval(() => { if (!busy && !document.hidden && !document.querySelector('dialog[open]') && $('bubble').classList.contains('off')) greet(); }, 40000);
-setInterval(() => { if (slot === 'night' && !busy && !document.hidden) pop('z', 2, .68, .2); }, 4500);
+setInterval(() => { if (slot === 'night' && !busy && !gait && !document.hidden) pop('z', 2, .68, .2); }, 4500);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (!busy) greet(); } });
 addEventListener('load', () => { for (const p of Object.keys(RIG)) load(p).catch(() => {}); });
 }

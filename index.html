@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>メェちゃん</title>
-<meta name="claude:search" content="A virtual pet page starring a pink plush sheep in a cosy room. The room, pose and lines change with the time of day; touching the head, face, tummy, arms or feet gets a different reaction, and stroking the head three times makes it dance. Visitors can set a nickname and special days, and edit the sheep's lines. Japanese, photo-like, soft pink.">
+<meta name="claude:search" content="A virtual pet page starring a pink plush sheep in a cosy room. The room, pose and lines change with the time of day; touching the head, face, tummy, arms or feet gets a different reaction, and stroking the head three times makes it dance. Visitors can set a nickname and special days, edit the sheep's lines, keep a photo diary the sheep comments on, and time walks or workouts to earn doughnuts for it. Japanese, photo-like, soft pink.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#e9c4b4">
@@ -18,14 +18,25 @@
   <img id="bg" alt="">
   <header>
     <p id="clock"><b id="time"></b><span id="date"></span></p>
-    <button id="openLines" aria-label="セリフの編集"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/></svg>セリフ</button>
-    <button id="openSet" aria-label="設定"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定</button>
+    <button id="openAct"><svg viewBox="0 0 24 24"><circle cx="14" cy="4.5" r="2"/><path d="M6 11l4-3 4 1 1.5 3.5L19 14M12.5 9L11 14l4 2.5V21M11 14l-1.5 3.5L6 20"/></svg>運動</button>
+    <button id="openSnack"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M8 6.8l.8 1M16.6 8.4l-1.2.6M7 14.8l1.2-.4M15 17l-.5-1.2"/></svg>おやつ</button>
+    <button id="openDiary"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M11.5 8H15M11.5 12H15"/></svg>日記</button>
+    <button id="openSet"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定</button>
   </header>
+  <div id="hud" hidden><div><span id="hudName"></span><b id="hudTime" role="timer"></b><span id="hudNext"></span></div>
+    <button id="hudPause"></button><button id="hudEnd" class="main">終わる</button></div>
   <div id="shadow"></div>
   <div id="mee" role="img" aria-label="メェちゃん"><canvas id="art" width="900" height="1480"></canvas></div>
-  <video id="dance" src="dance.webm" muted playsinline preload="auto"></video>
+  <video class="clip" id="dance" src="dance.webm" muted playsinline preload="auto"></video>
+  <video class="clip" id="joy" src="joy.webm" muted playsinline preload="none"></video>
+  <video class="clip" id="walk" src="walk.webm" muted loop playsinline preload="none"></video>
+  <video class="clip" id="train" src="train.webm" muted loop playsinline preload="none"></video>
   <div id="fx" aria-hidden="true"></div>
   <button id="bubble" aria-live="polite"><span id="say"></span></button>
+  <section id="tray" aria-label="おやつ" hidden>
+    <div><p id="snackHelp"></p><button id="trayClose">閉じる</button></div>
+    <div id="snacks"></div>
+  </section>
 </main>
 
 <dialog id="linesDlg" aria-labelledby="h1l">
@@ -45,6 +56,8 @@
   <div class="top"><h2 id="h1s">設定</h2><button class="close">閉じる</button></div>
   <label for="userName">あなたの名前</label><input id="userName" maxlength="20" autocomplete="off">
   <label for="callName">メェちゃんからの呼び方</label><input id="callName" maxlength="20" autocomplete="off" placeholder="例：siriちゃん">
+  <h3>セリフ</h3>
+  <button id="openLines">セリフを編集する</button>
   <h3>記念日</h3>
   <p class="help">その日に開くと、特別なセリフを話します。</p>
   <ul id="anns"></ul>
@@ -53,12 +66,73 @@
   <p class="help">ほかの時間帯や記念日の様子を、今すぐ見られます。開き直すと元に戻ります。</p>
   <div id="tryBtns" class="chips"></div>
   <h3>バックアップ</h3>
-  <p class="help">設定とセリフは、このスマホの中だけに保存されます。下の文字をコピーして残しておくと、あとで戻せます。</p>
-  <textarea id="backup" rows="3" spellcheck="false" aria-label="バックアップの文字"></textarea>
-  <div class="row"><button id="copyBk">コピーする</button><button id="loadBk">この文字から戻す</button></div>
+  <p class="help">日記、写真、運動の記録、おやつ、設定、セリフは、このスマホの中だけに保存されます。機種を変える前や、ときどき、ファイルに書き出して残してください。</p>
+  <div class="row"><button id="saveBk">ファイルに書き出す</button><button id="loadBk">ファイルから戻す</button></div>
+  <input type="file" id="bkFile" accept=".json,application/json" hidden>
 </dialog>
+<dialog id="diaryDlg" class="tall" aria-labelledby="h1d">
+  <div class="top"><button id="diaBack" hidden>もどる</button><h2 id="h1d">日記</h2><button class="close">閉じる</button></div>
+  <section id="vList">
+    <div id="draftBox" hidden><p>書きかけの日記があります。</p><div class="row"><button id="draftGo" class="main">続きを書く</button><button id="draftDrop">捨てる</button></div></div>
+    <button id="newDia" class="main wide">日記を書く</button>
+    <div id="diaList"></div>
+  </section>
+  <section id="vRead" hidden></section>
+  <form id="vEdit" hidden>
+    <label for="diaDate">日付</label><input type="date" id="diaDate" required>
+    <label for="diaTitle">タイトル</label><input id="diaTitle" maxlength="60" placeholder="無題" autocomplete="off">
+    <label for="diaText">今日のこと</label><textarea id="diaText" rows="7" maxlength="10000"></textarea>
+    <label>写真</label>
+    <div id="diaPics"></div>
+    <div class="row"><button type="button" id="picCam">カメラで撮る</button><button type="button" id="picLib">写真を選ぶ</button></div>
+    <input type="file" id="fCam" accept="image/*" capture="environment" hidden><input type="file" id="fLib" accept="image/*" hidden>
+    <button class="main wide" id="diaSave">保存する</button>
+  </form>
+</dialog>
+
+<dialog id="compDlg" class="tall" aria-labelledby="h1c">
+  <div class="top"><button class="close">やめる</button><h2 id="h1c">メェちゃんと写真</h2><button id="compOk" class="main">決定</button></div>
+  <canvas id="comp" aria-label="写真とメェちゃん。指で動かせます"></canvas>
+  <p class="help">1本の指で動かし、2本の指で大きさと傾きを変えられます。</p>
+  <div id="poses" class="chips"></div>
+  <div class="slide"><label for="cSize">大きさ</label><input type="range" id="cSize" min="15" max="160"></div>
+  <div class="slide"><label for="cRot">傾き</label><input type="range" id="cRot" min="-60" max="60"></div>
+  <button id="cFlip">左右を反対にする</button>
+</dialog>
+<dialog id="actDlg" class="tall" aria-labelledby="h1a">
+  <div class="top"><h2 id="h1a">一緒に運動</h2><button class="close">閉じる</button></div>
+  <h3 class="first">何をする？</h3>
+  <div id="actTypes" class="chips"></div>
+  <label class="check"><input type="checkbox" id="actAwake">運動中は画面をつけたままにする</label>
+  <button id="actGo" class="main wide">はじめる</button>
+  <p class="help">10分で1個、30分で2個、60分で3個のドーナツがもらえます（1日5個まで）。画面を消しても、時間は測り続けます。</p>
+  <h3>今週</h3>
+  <p id="week"></p>
+  <div class="cal"><button id="calPrev" aria-label="前の月">‹</button><h3 id="calName"></h3><button id="calNext" aria-label="次の月">›</button></div>
+  <div id="cal"></div>
+  <div id="dayLog"></div>
+</dialog>
+
+<dialog id="doneDlg" aria-labelledby="h1e">
+  <div class="top"><h2 id="h1e">おつかれさま！</h2></div>
+  <p id="doneText"></p>
+  <label for="doneMin">運動した時間（分）</label><input type="number" id="doneMin" inputmode="numeric" min="0">
+  <p class="help">止め忘れていたら、短く直せます。</p>
+  <p id="doneGift"></p>
+  <button id="doneOk" class="main wide">記録する</button>
+  <div class="row"><button id="doneBack">まだ続ける</button><button id="doneDrop">記録しない</button></div>
+</dialog>
+
+<dialog id="askDlg" aria-labelledby="h1q">
+  <div class="top"><h2 id="h1q">まだ続けてるメェ？</h2></div>
+  <p id="askText"></p>
+  <div class="row"><button id="askYes">続けてる</button><button id="askNo" class="main">もう終わった</button></div>
+</dialog>
+
 <div id="toast" role="status"><span></span><button>元に戻す</button></div>
 <script src="lines.js"></script>
 <script src="app.js"></script>
+<script src="activity.js"></script>
+<script src="diary.js"></script>
 </body>
 </html>
