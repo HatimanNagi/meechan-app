@@ -133,17 +133,22 @@ const dance = (cond = 'dance') => once('dance', cond, ['♪', 8, .5, .1]);
 const joy = (cond, next) => once('joy', cond, ['♥', 10, .5, .3], next, 'belly');
 let guard, strokes = [], armTaps = [];
 
-/* ---- ポスポス。見ている人の頭を、手でポンポンする ---- */
+/* ---- ポスポス。手が頭に当たるのに合わせて、文字、音、振動を出す ---- */
 let audio = null;
-const thump = () => {            // やわらかい「ポスッ」の音と振動。画面に一度も触れていないと、ブラウザの決まりで鳴らせない
+// 「ぽよん」と軽くはずむ音。NYO は音の高さの動き [秒, 高さHz]。少し下がってから、ぷにっと上がって戻る
+const NYO = [[0, 400], [.05, 330], [.13, 620], [.19, 490], [.26, 550]];
+const nyo = (ctx, t, k = 1) => {
+  const end = NYO.at(-1)[0], a = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+  a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(.2, t + .016); a.gain.linearRampToValueAtTime(.13, t + .05); a.gain.linearRampToValueAtTime(.32, t + .11); a.gain.setTargetAtTime(0, t + .13, .04);   // 出だしを弱くして、軽くする
+  [[1, 1], [2, .08]].forEach(([m, g]) => { const o = ctx.createOscillator(), v = ctx.createGain(); v.gain.value = g;
+    NYO.forEach(([s, h], i) => i ? o.frequency.exponentialRampToValueAtTime(h * k * m, t + s) : o.frequency.setValueAtTime(h * k * m, t));
+    o.connect(v).connect(f); o.start(t); o.stop(t + end + .16); });
+  f.connect(a).connect(ctx.destination); };
+const thump = (i = 0) => {       // 画面に一度も触れていないと、ブラウザの決まりで鳴らせない
   if (!navigator.userActivation?.hasBeenActive) return;
-  try { navigator.vibrate?.(35); audio ||= new AudioContext(); audio.resume();
-    const t = audio.currentTime, o = audio.createOscillator(), a = audio.createGain(), n = audio.createBufferSource(), f = audio.createBiquadFilter(), b = audio.createGain(), buf = audio.createBuffer(1, audio.sampleRate * .12, audio.sampleRate), d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
-    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(85, t + .12); a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(.5, t + .008); a.gain.exponentialRampToValueAtTime(.0001, t + .2);
-    n.buffer = buf; f.type = 'lowpass'; f.frequency.value = 900; b.gain.value = .35; o.connect(a).connect(audio.destination); n.connect(f).connect(b).connect(audio.destination); o.start(t); o.stop(t + .22); n.start(t); } catch {} };
+  try { navigator.vibrate?.(35); audio ||= new AudioContext(); audio.resume(); nyo(audio, audio.currentTime, [1, 1.12, .95][i % 3]); } catch {} };
 const POSU = [.54, 1, 1.42, 1.83, 2.25, 2.67];       // 動画の中で、手が頭に当たる時刻（秒）。動画を差し替えたら、ここも直す
-const pat = i => { thump();
+const pat = i => { thump(i);
   const e = el('i', { className: 'posu', textContent: 'ポスッ' }); e.style.left = [54, 12, 60, 18, 52, 14][i % 6] + '%'; e.style.top = [15, 19, 21, 14, 18, 22][i % 6] + '%'; $('fx').append(e);
   e.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.12)', offset: .18 }, { opacity: 1, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 750 }).onfinish = () => e.remove();
   if (!calm.matches) $('stage').animate([{ transform: 'none' }, { transform: 'scale(1.03) translateY(9px)', offset: .3 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); };
