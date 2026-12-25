@@ -1,23 +1,31 @@
 {
 const { $, el, toast, say, pop, bounce, dance, hold, joy, rest, setGait, isBusy } = window.Mee;
-const KEY = 'meechan.act.v1', DAY_MAX = 5, ASK = 90 * 60;       // 90分を過ぎたら、止め忘れていないか聞く
+const KEY = 'meechan.act.v1', ASK = 90 * 60;       // 90分を過ぎたら、止め忘れていないか聞く
 const TYPES = [['walk', 'ウォーキング'], ['squat', 'スクワット'], ['stretch', 'ストレッチ'], ['abs', '腹筋'], ['yoga', 'ヨガ'], ['muscle', '筋トレ'], ['other', 'その他の運動']];
 const DONUTS = [['ichigo', 'いちご', 'snack'], ['choco', 'チョコ', 'snack_choco'], ['matcha', '抹茶', 'snack_matcha']];
 const STEPS = [5, 10, 20, 30, 60];
+const RULE = { tiers: [[10, 1], [30, 2], [60, 3]], max: 5 };   // [続けた分, もらえる個数] と、1日の上限。設定で変えられる
 const nameOf = t => TYPES.find(x => x[0] === t)?.[1] || '運動';
 const int = (v, a, b) => Math.min(b, Math.max(a, Math.floor(+v) || 0));
 
 /* ---- 保存 ---- */
+const ruleOf = r => Array.isArray(r?.tiers) ? { tiers: RULE.tiers.map((t, i) => [int(r.tiers[i]?.[0], 0, 600), int(r.tiers[i]?.[1], 0, 20)]), max: int(r.max, 0, 99) } : structuredClone(RULE);
 const clean = o => { o = o && typeof o === 'object' ? o : {}; const ids = DONUTS.map(d => d[0]), r = o.run;
-  return { logs: (Array.isArray(o.logs) ? o.logs : []).filter(l => l && /^\d{4}-\d\d-\d\d$/.test(l.date)).map(l => ({ id: String(l.id).slice(0, 40), date: l.date, type: String(l.type).slice(0, 20), min: int(l.min, 0, 1440), got: int(l.got, 0, 3) })),
+  return { logs: (Array.isArray(o.logs) ? o.logs : []).filter(l => l && /^\d{4}-\d\d-\d\d$/.test(l.date)).map(l => ({ id: String(l.id).slice(0, 40), date: l.date, type: String(l.type).slice(0, 20), min: int(l.min, 0, 1440), got: int(l.got, 0, 20) })),
     box: Object.fromEntries(ids.map(k => [k, int(o.box?.[k], 0, 9999)])), fed: Object.fromEntries(ids.map(k => [k, int(o.fed?.[k], 0, 99999)])), trio: ids.filter(k => o.trio?.includes?.(k)),
-    type: String(o.type || 'walk'), awake: typeof o.awake === 'boolean' ? o.awake : null, run: r && r.start > 0 ? { type: String(r.type), start: +r.start, off: +r.off || 0, stop: +r.stop || 0, step: int(r.step, 0, 60), ask: +r.ask || ASK } : null }; };
+    type: String(o.type || 'walk'), awake: typeof o.awake === 'boolean' ? o.awake : null, run: r && r.start > 0 ? { type: String(r.type), start: +r.start, off: +r.off || 0, stop: +r.stop || 0, step: int(r.step, 0, 60), ask: +r.ask || ASK, won: int(r.won, 0, 20) } : null,
+    rule: ruleOf(o.rule), day: { date: String(o.day?.date || ''), got: int(o.day?.got, 0, 999) } }; };
 let S = clean(); try { S = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { toast('このブラウザには保存できません'); } };
 
 const two = n => String(n).padStart(2, '0'), ymd = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 const hm = m => m < 60 ? `${m}分` : `${Math.floor(m / 60)}時間${m % 60 ? m % 60 + '分' : ''}`;
-const gifts = (min, date) => { const had = S.logs.filter(l => l.date === date).reduce((a, l) => a + l.got, 0); return Math.min(min >= 60 ? 3 : min >= 30 ? 2 : min >= 10 ? 1 : 0, Math.max(0, DAY_MAX - had)); };
+// その日にもらった数。記録を消しても減らない
+const hadOn = date => S.day.date === date ? S.day.got : S.logs.filter(l => l.date === date).reduce((a, l) => a + l.got, 0);
+const tiers = () => S.rule.tiers.filter(t => t[0] && t[1]).sort((a, b) => a[0] - b[0]);
+const earn = min => Math.max(0, ...tiers().filter(t => min >= t[0]).map(t => t[1]));       // 時間だけで決まる個数
+const gifts = (min, date) => Math.min(earn(min), Math.max(0, S.rule.max - hadOn(date)));   // 1日の上限も入れた個数
+const ruleText = () => { const t = tiers(); return t.length && S.rule.max ? `${t.map(([m, n]) => `${m}分で${n}個`).join('、')}のドーナツがもらえます（1日${S.rule.max}個まで）。` : ''; };
 
 /* ---- 測定。開始した時刻との差で数えるので、画面を消しても正しく測れる ---- */
 const secs = () => S.run ? Math.max(0, ((S.run.stop || Date.now()) - S.run.start - S.run.off) / 1000) : 0;
@@ -28,31 +36,43 @@ const show = () => { const r = S.run; $('hud').hidden = !r; $('stage').classList
   if (r) { $('hudName').textContent = nameOf(r.type); $('hudPause').textContent = r.stop ? '再開' : '休憩'; timer = setInterval(beat, 500); beat(); } awake(); };
 const beat = () => { const r = S.run; if (!r) return; const s = Math.floor(secs()), m = Math.floor(s / 60);
   $('hudTime').textContent = `${m >= 60 ? Math.floor(m / 60) + ':' : ''}${m >= 60 ? two(m % 60) : m}:${two(s % 60)}`;
-  const n = [10, 30, 60].find(x => m < x); $('hudNext').textContent = r.stop ? '休憩中' : n && gifts(n, ymd(new Date(r.start))) > gifts(m, ymd(new Date(r.start))) ? `あと${n - m}分でドーナツ` : 'いい調子！';
+  const date = ymd(new Date(r.start)), n = gifts(m, date), next = tiers().find(t => t[0] > m && t[1] > earn(m)), full = hadOn(date) + earn(m) >= S.rule.max;
+  $('hudCount').textContent = `${n}個`; $('hudNext').textContent = r.stop ? '休憩中' : !tiers().length ? 'いい調子！' : full ? '今日の上限です' : next ? `あと${next[0] - m}分で${gifts(next[0], date)}個` : 'いい調子！';
   if (document.hidden || r.stop) return;
   const open = document.querySelector('dialog[open]');
   if (s > r.ask && !open) { $('askText').textContent = `${nameOf(r.type)}を始めてから、${hm(m)}たっています。`; return $('askDlg').showModal(); }
-  const step = STEPS.findLast(x => m >= x) || 0; if (step > r.step && !open && !isBusy()) { r.step = step; save(); say('act:' + step); pop('♥', 6, .5, .3); bounce('leg'); } };
-const start = () => { if (S.run) return; S.awakeNow = $('actAwake').checked; S.awake = S.awakeNow; S.run = { type: S.type, start: Date.now(), off: 0, stop: 0, step: 0, ask: ASK }; save(); $('actDlg').close(); show(); say('act:start'); pop('♪', 6, .5, .2); };
+  const step = STEPS.findLast(x => m >= x) || 0; if (step > r.step && !open && !isBusy()) { r.step = step; save(); say('act:' + step); pop('♥', 6, .5, .3); bounce('leg'); }
+  if (n > r.won && !open && !isBusy()) { if (step !== m) say('act:gift'); r.won = n; save(); pop('♪', 6, .5, .2); $('hudGift').animate([{ transform: 'none' }, { transform: 'scale(1.5) rotate(-12deg)' }, { transform: 'scale(.92)' }, { transform: 'none' }], { duration: 700, easing: 'ease-out' }); } };
+const start = () => { if (S.run) return; S.awakeNow = $('actAwake').checked; S.awake = S.awakeNow; S.run = { type: S.type, start: Date.now(), off: 0, stop: 0, step: 0, ask: ASK, won: 0 }; save(); $('actDlg').close(); show(); say('act:start'); pop('♪', 6, .5, .2); };
 const pause = on => { const r = S.run; if (!r || !!r.stop === on) return; if (on) r.stop = Date.now(); else { r.off += Date.now() - r.stop; r.stop = 0; } save(); show(); };
 $('hudPause').onclick = () => pause(!S.run.stop);
 
 /* ---- 終わるとき ---- */
-let was = false, max = 0;        // was: 終わるを押す前に休憩中だったか
-const gift = () => { const m = int($('doneMin').value, 0, max), n = gifts(m, ymd(new Date(S.run.start))), full = !n && m >= 10;
-  $('doneGift').replaceChildren(...(n ? [el('span', { textContent: `ご褒美のドーナツ ${n}個！` })] : [el('span', { textContent: full ? '今日のドーナツは、もう5個もらいました。' : '10分続けると、ドーナツがもらえます。' })])); };
-const finish = () => { const r = S.run; if (!r) return; was = !!r.stop; pause(true); max = Math.floor(secs() / 60);
-  $('doneText').textContent = `${nameOf(r.type)}を${max ? hm(max) : '1分より短く'}、一緒にがんばりました。`; $('doneMin').max = max; $('doneMin').value = max; gift(); $('doneDlg').showModal(); $('doneOk').focus(); };
-$('hudEnd').onclick = finish; $('doneMin').oninput = gift;
-$('doneBack').onclick = () => { $('doneDlg').close(); if (!was) pause(false); };
-$('doneDlg').addEventListener('cancel', e => { e.preventDefault(); $('doneBack').click(); });
-$('doneDrop').onclick = () => { const r = S.run, had = was; S.run = null; save(); $('doneDlg').close(); show(); toast('記録しないで終わりました', () => { S.run = r; save(); show(); if (!had) pause(false); }); };
-$('doneOk').onclick = () => { const r = S.run; if (!r) return; const min = int($('doneMin').value, 0, max), date = ymd(new Date(r.start)), got = gifts(min, date), won = Array.from({ length: got }, () => DONUTS[Math.random() * 3 | 0]);
-  if (min > 0) S.logs.push({ id: 'l' + r.start.toString(36), date, type: r.type, min, got }); won.forEach(d => S.box[d[0]]++);
-  S.run = null; save(); $('doneDlg').close(); show(); hold('belly', 4500); bounce('leg'); pop('♥', 8, .5, .3); say('act:' + (STEPS.findLast(x => min >= x) || 0));
-  if (got) toast(`${[...new Set(won.map(d => d[1]))].map(n => `${n}${won.filter(d => d[1] === n).length}個`).join('、')}をもらいました！`); };
+// 「終わる」を押したらすぐに記録し、ドーナツを渡す。end は、画面を閉じるまで取り消しや直しができるように覚えておくもの
+let end = null;
+const give = min => { const { run, pool } = end, date = ymd(new Date(run.start)), had = hadOn(date), got = gifts(min, date), won = pool.slice(0, got);
+  end.log = min > 0 ? { id: 'l' + run.start.toString(36), date, type: run.type, min, got } : null; if (end.log) S.logs.push(end.log);
+  won.forEach(d => S.box[d[0]]++); end.won = won; end.min = min; S.day = { date, got: had + got }; save(); };
+const take = () => { const date = ymd(new Date(end.run.start)), had = hadOn(date); S.logs = S.logs.filter(l => l !== end.log); end.won.forEach(d => { S.box[d[0]] = Math.max(0, S.box[d[0]] - 1); }); S.day = { date, got: Math.max(0, had - end.won.length) }; save(); };
+const drawDone = () => { const { min, won, run } = end, full = earn(min), first = tiers()[0];
+  $('doneText').textContent = min ? `${nameOf(run.type)}を${hm(min)}、一緒にがんばりました。` : `${nameOf(run.type)}、一緒にがんばりました。`;
+  $('doneGift').replaceChildren(...won.map(d => el('figure', {}, el('img', { src: `img/donut_${d[0]}.webp`, alt: '' }), el('figcaption', { textContent: d[1] }))));
+  $('doneNote').textContent = (won.length ? `ドーナツを${won.length}個もらいました！` : '') + (full > won.length ? (won.length ? `1日${S.rule.max}個までなので、今回は${won.length}個です。` : `今日のドーナツは、もう上限の${S.rule.max}個もらいました。`) : '')
+    + (!full && first && S.rule.max ? `${first[0]}分続けると、ドーナツがもらえます。` : '') + (min ? '' : '1分より短いので、記録には残りません。'); };
+const finish = () => { const r = S.run; if (!r) return; const was = !!r.stop; if (!was) r.stop = Date.now(); const max = Math.floor(secs() / 60);
+  end = { run: { ...r }, was, max, pool: Array.from({ length: 20 }, () => DONUTS[Math.random() * 3 | 0]) }; S.run = null; give(max); show();
+  $('doneFix').hidden = true; $('doneTime').hidden = !max; $('doneDrop').hidden = !max; $('doneMin').max = $('doneMin').value = max; drawDone(); $('doneDlg').showModal(); $('doneOk').focus(); };
+$('hudEnd').onclick = finish;
+const fix = () => { $('doneFix').hidden = false; $('doneMin').focus(); $('doneMin').select(); };
+$('doneTime').onclick = fix;
+$('doneMin').oninput = () => { if ($('doneMin').value === '') return; const m = int($('doneMin').value, 0, end.max); if (m === end.min) return; take(); give(m); drawDone(); };
+$('doneMin').onchange = () => { $('doneMin').value = end.min; };
+$('doneBack').onclick = () => { take(); S.run = end.run; const { was } = end; end = null; $('doneDlg').close(); save(); show(); if (!was) pause(false); };
+$('doneDrop').onclick = () => { const e = end; take(); end = null; $('doneDlg').close(); toast('記録とドーナツを取り消しました', () => { end = e; give(e.min); end = null; toast('元に戻しました'); }); };
+$('doneOk').onclick = () => $('doneDlg').close();
+$('doneDlg').addEventListener('close', () => { if (!end) return; const { min } = end; end = null; if (isBusy()) return; hold('belly', 4500); bounce('leg'); pop('♥', 8, .5, .3); say('act:' + (STEPS.findLast(x => min >= x) || 0)); });
 $('askYes').onclick = () => { S.run.ask = secs() + 60 * 60; save(); $('askDlg').close(); };
-$('askNo').onclick = () => { $('askDlg').close(); finish(); $('doneMin').focus(); $('doneMin').select(); };
+$('askNo').onclick = () => { $('askDlg').close(); finish(); fix(); };
 $('askDlg').addEventListener('cancel', e => { e.preventDefault(); $('askYes').click(); });
 
 /* ---- はじめる画面と記録 ---- */
@@ -69,13 +89,13 @@ const drawCal = () => { const now = new Date(), today = ymd(now), mon = new Date
   $('dayLog').replaceChildren(el('b', { textContent: `${dm}月${dd}日` }), ls.length ? el('ul', {}, ...ls.map(l => el('li', {}, el('span', { textContent: `${nameOf(l.type)} ${hm(l.min)}` }), el('button', { textContent: '削除', ariaLabel: `${nameOf(l.type)}の記録を削除`, onclick: () => { const i = S.logs.indexOf(l); S.logs.splice(i, 1); save(); drawCal(); toast('記録を削除しました', () => { S.logs.splice(i, 0, l); save(); drawCal(); }); } })))) : el('p', { className: 'help', textContent: day === today ? '今日の記録はまだありません。' : 'この日はお休みでした。' })); };
 const turn = n => { ym = new Date(ym.getFullYear(), ym.getMonth() + n, 1); drawCal(); };
 $('calPrev').onclick = () => turn(-1); $('calNext').onclick = () => turn(1);
-const openAct = () => { const n = new Date(); ym = new Date(n.getFullYear(), n.getMonth(), 1); day = ymd(n); $('actAwake').checked = S.awake ?? S.type !== 'walk'; drawTypes(); drawCal(); $('actDlg').showModal(); $('actDlg').scrollTop = 0; };
+const openAct = () => { $('actHelp').textContent = ruleText() + '画面を消しても、時間は測り続けます。'; const n = new Date(); ym = new Date(n.getFullYear(), n.getMonth(), 1); day = ymd(n); $('actAwake').checked = S.awake ?? S.type !== 'walk'; drawTypes(); drawCal(); $('actDlg').showModal(); $('actDlg').scrollTop = 0; };
 $('openAct').onclick = openAct; $('actGo').onclick = start;
 
 /* ---- おやつ。ドーナツを指で口まで運んであげる ---- */
 const stage = $('stage'), tray = $('tray');
 const drawSnack = () => { const sum = DONUTS.reduce((a, d) => a + S.box[d[0]], 0);
-  $('snackHelp').textContent = sum ? 'ドーナツを指で、メェちゃんのお口まで運んでください' : '今はドーナツがありません。一緒に10分運動すると、もらえます。';
+  $('snackHelp').textContent = sum ? 'ドーナツを指で、メェちゃんのお口まで運んでください' : `今はドーナツがありません。${tiers()[0] ? `一緒に${tiers()[0][0]}分運動すると、もらえます。` : ''}`;
   $('snacks').replaceChildren(...DONUTS.map(d => { const b = el('button', { disabled: !S.box[d[0]] }, el('img', { src: `img/donut_${d[0]}.webp`, alt: '', draggable: false }), el('span', { textContent: `${d[1]} ${S.box[d[0]]}個` }));
     b.onpointerdown = e => lift(e, d, b); b.onclick = e => { if (!e.detail) feed(d); };       // キーボードや読み上げで選んだときは、そのままあげる
     return b; })); };
@@ -104,7 +124,15 @@ $('openSnack').onclick = () => { if (!isBusy() && !feeding) openTray(tray.hidden
 $('trayClose').onclick = () => openTray(false);
 for (const b of ['openAct', 'openDiary', 'openSet']) $(b).addEventListener('click', () => openTray(false));
 
+/* ---- 設定：ドーナツのもらい方 ---- */
+const ruleNote = () => { $('ruleNow').textContent = ruleText() || '今の設定では、ドーナツはもらえません。'; $('ruleReset').hidden = JSON.stringify(S.rule) === JSON.stringify(RULE); };
+const drawRule = () => { const f = (v, max, label, set) => { const i = el('input', { type: 'number', min: 0, max, value: v || '', inputMode: 'numeric', ariaLabel: label }); i.onchange = () => { const v = int(i.value, 0, max); set(v); i.value = v || ''; save(); ruleNote(); }; return i; };
+  $('rule').replaceChildren(...S.rule.tiers.map((t, i) => el('li', {}, f(t[0], 600, `${i + 1}つ目の時間（分）`, v => { t[0] = v; }), '分で', f(t[1], 20, `${i + 1}つ目の個数`, v => { t[1] = v; }), '個')), el('li', {}, el('span', { textContent: '1日の上限' }), f(S.rule.max, 99, '1日の上限の個数', v => { S.rule.max = v; }), '個'));
+  ruleNote(); };
+$('ruleReset').onclick = () => { const old = S.rule; S.rule = structuredClone(RULE); save(); drawRule(); toast('最初の設定に戻しました', () => { S.rule = old; save(); drawRule(); }); };
+$('openSet').addEventListener('click', drawRule);
+
 document.addEventListener('visibilitychange', () => { if (!document.hidden) beat(); awake(); });
-window.MeeAct = { get: () => ({ ...S, run: null }), merge: o => { if (!o) return; const n = clean(o), first = !S.logs.length && !DONUTS.some(d => S.box[d[0]] || S.fed[d[0]]), have = new Set(S.logs.map(l => l.id)); S.logs.push(...n.logs.filter(l => !have.has(l.id))); if (first) { S.box = n.box; S.fed = n.fed; S.trio = n.trio; } save(); } };
+window.MeeAct = { get: () => ({ ...S, run: null }), merge: o => { if (!o) return; const n = clean(o), first = !S.logs.length && !DONUTS.some(d => S.box[d[0]] || S.fed[d[0]]), have = new Set(S.logs.map(l => l.id)); S.logs.push(...n.logs.filter(l => !have.has(l.id))); if (first) { S.box = n.box; S.fed = n.fed; S.trio = n.trio; } if (o.rule) S.rule = n.rule; if (first && o.day) S.day = n.day; save(); } };
 S.awakeNow = !!S.awake; if (S.run) show();
 }

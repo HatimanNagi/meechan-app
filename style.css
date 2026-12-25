@@ -97,7 +97,10 @@ h3.first{margin:0 0 8px}#actDlg .help{margin-top:10px}
 #cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px;text-align:center}#cal span{font-size:13px;font-weight:700}
 #cal button{min-height:44px;padding:0;background:none;border-radius:14px;font-weight:500}#cal .did{background:var(--pink);color:#fff;font-weight:700}#cal .now{box-shadow:inset 0 0 0 2px var(--pink)}#cal [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 #dayLog{margin-top:14px}#dayLog li{display:flex;gap:10px;align-items:center;margin-top:8px}#dayLog li span{flex:1}
-#doneText{font-size:18px;font-weight:700}#doneGift{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:48px;font-weight:700}#doneGift img{width:44px;height:44px}
+#doneText{font-size:18px;font-weight:700}#doneGift{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#doneGift figure{margin:0;text-align:center;font-size:14px;font-weight:700}#doneGift img{display:block;width:72px;height:72px}
+#doneNote{margin-top:6px;font-weight:700}#doneDrop{margin-top:10px}#doneDlg .row button{padding:0 8px}
+#hudRow{display:flex;align-items:center;gap:10px}#hudGift{display:flex;align-items:center;gap:3px;font-size:17px;white-space:nowrap}#hudGift img{width:26px;height:26px}#hud #hudCount{display:inline;font-size:17px}
+#rule li{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:700}#rule input{width:76px;text-align:right}#rule span{min-width:92px}
 #tray{position:absolute;z-index:4;inset:auto 0 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:var(--paper)}
 #tray>div:first-child{display:flex;gap:10px;align-items:center}#snackHelp{flex:1;font-size:14px;font-weight:700;line-height:1.45;text-wrap:balance;word-break:auto-phrase}
 #trayClose{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:var(--soft);font-weight:700;font-size:15px}

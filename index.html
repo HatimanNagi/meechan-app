@@ -23,7 +23,7 @@
     <button id="openDiary"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v18M11.5 8H15M11.5 12H15"/></svg>日記</button>
     <button id="openSet"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>設定</button>
   </header>
-  <div id="hud" hidden><div><span id="hudName"></span><b id="hudTime" role="timer"></b><span id="hudNext"></span></div>
+  <div id="hud" hidden><div><span id="hudName"></span><div id="hudRow"><b id="hudTime" role="timer"></b><b id="hudGift"><img src="img/donut_ichigo.webp" alt="もらえるドーナツ"><span id="hudCount"></span></b></div><span id="hudNext"></span></div>
     <button id="hudPause"></button><button id="hudEnd" class="main">終わる</button></div>
   <div id="shadow"></div>
   <div id="mee" role="img" aria-label="メェちゃん"><canvas id="art" width="900" height="1480"></canvas></div>
@@ -62,6 +62,11 @@
   <p class="help">その日に開くと、特別なセリフを話します。</p>
   <ul id="anns"></ul>
   <button id="addAnn">記念日を追加する</button>
+  <h3>ドーナツのもらい方</h3>
+  <p class="help">運動を続けた時間と、もらえる個数です。使わない行は、空にしてください。</p>
+  <ul id="rule"></ul>
+  <p class="help" id="ruleNow"></p>
+  <button id="ruleReset" class="quiet">最初の設定に戻す</button>
   <h3>お試し</h3>
   <p class="help">ほかの時間帯や記念日の様子を、今すぐ見られます。開き直すと元に戻ります。</p>
   <div id="tryBtns" class="chips"></div>
@@ -105,7 +110,7 @@
   <div id="actTypes" class="chips"></div>
   <label class="check"><input type="checkbox" id="actAwake">運動中は画面をつけたままにする</label>
   <button id="actGo" class="main wide">はじめる</button>
-  <p class="help">10分で1個、30分で2個、60分で3個のドーナツがもらえます（1日5個まで）。画面を消しても、時間は測り続けます。</p>
+  <p class="help" id="actHelp"></p>
   <h3>今週</h3>
   <p id="week"></p>
   <div class="cal"><button id="calPrev" aria-label="前の月">‹</button><h3 id="calName"></h3><button id="calNext" aria-label="次の月">›</button></div>
@@ -116,11 +121,13 @@
 <dialog id="doneDlg" aria-labelledby="h1e">
   <div class="top"><h2 id="h1e">おつかれさま！</h2></div>
   <p id="doneText"></p>
-  <label for="doneMin">運動した時間（分）</label><input type="number" id="doneMin" inputmode="numeric" min="0">
-  <p class="help">止め忘れていたら、短く直せます。</p>
-  <p id="doneGift"></p>
-  <button id="doneOk" class="main wide">記録する</button>
-  <div class="row"><button id="doneBack">まだ続ける</button><button id="doneDrop">記録しない</button></div>
+  <div id="doneGift"></div>
+  <p id="doneNote"></p>
+  <div id="doneFix" hidden><label for="doneMin">運動した時間（分）</label><input type="number" id="doneMin" inputmode="numeric" min="0">
+    <p class="help">止め忘れていたら、短く直せます。ドーナツの数も合わせて変わります。</p></div>
+  <button id="doneOk" class="main wide">閉じる</button>
+  <div class="row"><button id="doneBack">まだ続ける</button><button id="doneTime">時間を直す</button></div>
+  <button id="doneDrop" class="quiet">この記録を消す</button>
 </dialog>
 
 <dialog id="askDlg" aria-labelledby="h1q">
