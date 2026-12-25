@@ -36,6 +36,8 @@ svg{width:22px;height:22px;fill:none;stroke:var(--pink);stroke-width:2;stroke-li
 #bubble::before{content:'';position:absolute;left:50%;top:-11px;margin-left:-12px;border:solid transparent;border-width:0 12px 12px;border-bottom-color:var(--paper)}
 #bubble.off{opacity:0;pointer-events:none}
 
+/* ポスポス */
+#fx .posu{font-size:38px;color:#fff;text-shadow:0 0 3px #d9487c,0 0 3px #d9487c,0 0 6px #d9487c,0 3px 8px #4a241866}
 #fx{position:absolute;inset:0;pointer-events:none;z-index:2}
 #fx i{position:absolute;font:700 26px/1 'Zen Maru Gothic',sans-serif;color:#ff7fa9;text-shadow:0 0 4px #fff}
 

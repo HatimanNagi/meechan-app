@@ -120,18 +120,47 @@ const react = (zone, x, y) => {
   backT = setTimeout(rest, 4500);
 };
 // 1回だけ流す動画。終わったら next を呼ぶ。再生できなければ fail の絵を見せる
-const once = (id, cond, fx, next, fail) => {
+const once = (id, cond, fx, next, fail, begin) => {
   if (busy) return; busy = true; clearTimeout(backT); clearTimeout(guard);
   const v = $(id); v.currentTime = 0; let ok = false;
   const end = () => { if (!busy || v.onended !== end) return; v.onended = v.onerror = null; busy = false; clearTimeout(guard); v.pause(); v.classList.remove('on'); $('stage').classList.remove('dancing'); strokes = [];
     if (!ok && fail) { setPose(fail); backT = setTimeout(rest, 3000); setTimeout(() => next?.(), 3000); } else { rest(); next?.(); } };
   v.onended = v.onerror = end; guard = setTimeout(end, 6000);
-  say(cond); pop(...fx);
-  v.play().then(() => { if (!busy || v.onended !== end) return; ok = true; v.classList.add('on'); $('stage').classList.add('dancing'); grow(v); }).catch(end);
+  if (cond) say(cond); if (fx) pop(...fx);
+  v.play().then(() => { if (!busy || v.onended !== end) return; ok = true; v.classList.add('on'); $('stage').classList.add('dancing'); grow(v); begin?.(v); }).catch(end);
 };
 const dance = (cond = 'dance') => once('dance', cond, ['♪', 8, .5, .1]);
 const joy = (cond, next) => once('joy', cond, ['♥', 10, .5, .3], next, 'belly');
-let guard, strokes = [];
+let guard, strokes = [], armTaps = [];
+
+/* ---- ポスポス。見ている人の頭を、手でポンポンする ---- */
+let audio = null;
+const thump = () => {            // やわらかい「ポスッ」の音と振動。画面に一度も触れていないと、ブラウザの決まりで鳴らせない
+  if (!navigator.userActivation?.hasBeenActive) return;
+  try { navigator.vibrate?.(35); audio ||= new AudioContext(); audio.resume();
+    const t = audio.currentTime, o = audio.createOscillator(), a = audio.createGain(), n = audio.createBufferSource(), f = audio.createBiquadFilter(), b = audio.createGain(), buf = audio.createBuffer(1, audio.sampleRate * .12, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3;
+    o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(85, t + .12); a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(.5, t + .008); a.gain.exponentialRampToValueAtTime(.0001, t + .2);
+    n.buffer = buf; f.type = 'lowpass'; f.frequency.value = 900; b.gain.value = .35; o.connect(a).connect(audio.destination); n.connect(f).connect(b).connect(audio.destination); o.start(t); o.stop(t + .22); n.start(t); } catch {} };
+const POSU = [.54, 1, 1.42, 1.83, 2.25, 2.67];       // 動画の中で、手が頭に当たる時刻（秒）。動画を差し替えたら、ここも直す
+const pat = i => { thump();
+  const e = el('i', { className: 'posu', textContent: 'ポスッ' }); e.style.left = [54, 12, 60, 18, 52, 14][i % 6] + '%'; e.style.top = [15, 19, 21, 14, 18, 22][i % 6] + '%'; $('fx').append(e);
+  e.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.12)', offset: .18 }, { opacity: 1, transform: 'scale(1)', offset: .55 }, { opacity: 0, transform: 'translateY(-16px)' }], { duration: 750 }).onfinish = () => e.remove();
+  if (!calm.matches) $('stage').animate([{ transform: 'none' }, { transform: 'scale(1.03) translateY(9px)', offset: .3 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' }); };
+const posu = (cond = 'posu') => {
+  if (busy) return; armTaps = []; $('bubble').classList.add('off');
+  once('posu', null, null, () => { setPose('belly'); clearTimeout(backT); backT = setTimeout(rest, 4500); say(cond); pop('♥', 6, .5, .3); }, 'head',
+    v => { let i = 0; const f = () => { if (v.onended === null || i >= POSU.length) return; if (v.currentTime >= POSU[i]) pat(i++); requestAnimationFrame(f); }; f(); }); };   // 再生の進み具合を見て、文字と音を合わせる
+const armed = (x, y, px, py) => {        // 腕を触った回数。3秒以内に続けて3回でポスポス
+  const t = Date.now(); if (armTaps.length && t - armTaps.at(-1).t > 3000) armTaps = [];
+  armTaps.push({ t, px, py }); if (armTaps.length >= 3) posu(); else react('arm', x, y); };
+// 1回触ると腕の位置が変わるので、続けて同じ所を触ったときも腕とみなす
+const sameArm = (px, py) => { const a = armTaps.at(-1); return a && Date.now() - a.t < 3000 && Math.hypot(px - a.px, py - a.py) < $('mee').offsetWidth * .16; };
+// 朝、その日初めて開いたとき。運動中や、ほかの画面を開いているときは出さない
+const MORNING = 'meechan.posu.v1';
+const morning = () => { if (realSlot() !== 'morning' || busy || gait || document.hidden || document.querySelector('dialog[open]')) return;
+  const n = new Date(), d = `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; try { if (localStorage.getItem(MORNING) === d) return; localStorage.setItem(MORNING, d); } catch { return; }
+  posu('posu:morning'); };
 
 /* ---- 触る ---- */
 const zoneAt = (cx, cy) => {
@@ -151,13 +180,14 @@ const stroked = (x, y) => {      // 頭をなでた回数。3秒以内に続け�
 };
 let g = null;
 const rel = e => { const r = $('stage').getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
-$('mee').addEventListener('pointerdown', e => { if (busy || g) return; const z = zoneAt(e.clientX, e.clientY); if (!z) return;
+$('mee').addEventListener('pointerdown', e => { if (busy || g) return; const z = sameArm(e.clientX, e.clientY) ? 'arm' : zoneAt(e.clientX, e.clientY); if (!z) return;
   g = { id: e.pointerId, z, x: e.clientX, dir: 0, n: 0 }; try { $('mee').setPointerCapture(e.pointerId); } catch {} });
 $('mee').addEventListener('pointermove', e => { if (!g || g.id !== e.pointerId || g.z !== 'head' || busy) return;
   const dx = e.clientX - g.x, dir = Math.sign(dx);
   if (dir === g.dir) { g.x = e.clientX; return; }              // 同じ向きに動いている間は1回
   if (Math.abs(dx) > 28) { g.dir = dir; g.x = e.clientX; g.n++; stroked(...rel(e)); } });
 $('mee').addEventListener('pointerup', e => { if (!g || g.id !== e.pointerId) return; const { z, n } = g; g = null; if (busy || n) return;
+  if (z === 'arm') { strokes = []; return armed(...rel(e), e.clientX, e.clientY); } armTaps = [];
   if (z === 'head') stroked(...rel(e)); else { strokes = []; react(z, ...rel(e)); } });
 $('mee').addEventListener('pointercancel', () => { g = null; });
 $('stage').addEventListener('contextmenu', e => e.preventDefault());
@@ -172,7 +202,7 @@ $('toast').lastElementChild.onclick = () => { undo?.(); $('toast').classList.rem
 const undoable = (msg, change, redraw) => { const old = JSON.stringify(state); change(); save(); redraw(); toast(msg, () => { state = JSON.parse(old); save(); redraw(); }); };
 
 /* ---- セリフの編集 ---- */
-const conds = () => [['時間帯', SLOTS.map(([k, n], i) => [k, `${n}（${SLOTS[i][2]}時〜${i === 4 ? '翌5' : SLOTS[i + 1][2]}時）`])], ['触ったとき', TOUCH], ['特別なとき', [['dance', '踊るとき（頭を3回なでる）'], ...state.anns.map(a => ['ann:' + a.id, a.name || '名前のない記念日'])]], ['運動のとき', ACT_LINES], ['おやつをあげたとき', FEED_LINES], ['日記への一言', DIARY_WORDS.map(([k, n]) => [k, n])]];
+const conds = () => [['時間帯', SLOTS.map(([k, n], i) => [k, `${n}（${SLOTS[i][2]}時〜${i === 4 ? '翌5' : SLOTS[i + 1][2]}時）`])], ['触ったとき', TOUCH], ['特別なとき', [['dance', '踊るとき（頭を3回なでる）'], ['posu', 'ポスポス（腕を3回触る）'], ['posu:morning', '朝のポスポス'], ...state.anns.map(a => ['ann:' + a.id, a.name || '名前のない記念日'])]], ['運動のとき', ACT_LINES], ['おやつをあげたとき', FEED_LINES], ['日記への一言', DIARY_WORDS.map(([k, n]) => [k, n])]];
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const own = c => state.lines[c] ||= [...base(c)];
 const drawCond = () => { const v = $('cond').value; $('cond').replaceChildren(...conds().map(([g, o]) => { const x = el('optgroup', { label: g }); x.append(...o.map(([k, n]) => new Option(n, k))); return x; })); $('cond').value = v; if (!$('cond').value) $('cond').value = 'morning'; };
@@ -199,8 +229,8 @@ const drawSet = () => {
     return el('li', {}, n, m, d, el('button', { className: 'del', textContent: '削除', ariaLabel: a.name + 'を削除', onclick: () => undoable('記念日を削除しました', () => { state.anns.splice(i, 1); }, drawSet) })); }));
   drawTry();
 };
-const drawTry = () => $('tryBtns').replaceChildren(...[[null, '今の時間'], ...SLOTS.map(([k, n]) => [{ slot: k }, n]), ...state.anns.filter(a => a.name).map(a => [{ ann: a.id }, a.name]), ['dance', '踊り']].map(([t, n]) =>
-  el('button', { textContent: n, ariaPressed: String(JSON.stringify(t) === JSON.stringify(trial)), onclick: () => { $('setDlg').close(); if (t === 'dance') return dance(); trial = t; slot = ''; tick(); if (t?.ann) { say('ann:' + t.ann); pop('♪', 6, .5, .1); } } })));
+const drawTry = () => $('tryBtns').replaceChildren(...[[null, '今の時間'], ...SLOTS.map(([k, n]) => [{ slot: k }, n]), ...state.anns.filter(a => a.name).map(a => [{ ann: a.id }, a.name]), ['dance', '踊り'], ['posu', 'ポスポス']].map(([t, n]) =>
+  el('button', { textContent: n, ariaPressed: String(JSON.stringify(t) === JSON.stringify(trial)), onclick: () => { $('setDlg').close(); if (t === 'dance') return dance(); if (t === 'posu') return posu(); trial = t; slot = ''; tick(); if (t?.ann) { say('ann:' + t.ann); pop('♪', 6, .5, .1); } } })));
 for (const [id, k] of [['userName', 'name'], ['callName', 'call']]) $(id).oninput = e => { state[k] = e.target.value.trim(); save(); };
 $('addAnn').onclick = () => { state.anns.push({ id: 'a' + Date.now().toString(36), name: '', m: 0, d: 0 }); save(); drawSet(); $('an' + (state.anns.length - 1)).focus(); };
 $('openSet').onclick = () => { drawSet(); $('setDlg').showModal(); };
@@ -218,6 +248,6 @@ try { navigator.serviceWorker?.register('sw.js').catch(() => {}); navigator.stor
 tick(); setInterval(tick, 5000);
 setInterval(() => { if (!busy && !document.hidden && !document.querySelector('dialog[open]') && $('bubble').classList.contains('off')) greet(); }, 40000);
 setInterval(() => { if (slot === 'night' && !busy && !gait && !document.hidden) pop('z', 2, .68, .2); }, 4500);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (!busy) greet(); } });
-addEventListener('load', () => { for (const p of Object.keys(RIG)) load(p).catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); morning(); if (!busy) greet(); } });
+addEventListener('load', () => { for (const p of Object.keys(RIG)) load(p).catch(() => {}); setTimeout(morning, 900); });
 }
